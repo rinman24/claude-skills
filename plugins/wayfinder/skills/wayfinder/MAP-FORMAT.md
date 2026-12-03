@@ -30,10 +30,10 @@ Out of scope:
 
 ## Increments
 
-| ID | Increment | Kind | Touches | Depends on | Order | Decided by | Published |
-|----|-----------|------|---------|------------|-------|------------|-----------|
-| I1 | <name>: <one-line intent> | vertical (B1) | <service>, <service> | | 1 | 03 | |
-| I2 | <name>: <one-line intent> | foundation → I3 | <service> | I1 | 2 | 04, 06 | |
+| ID | Increment | Kind | Pulse | Touches | Depends on | Order | Decided by | Published |
+|----|-----------|------|-------|---------|------------|-------|------------|-----------|
+| I1 | <name>: <one-line intent> | vertical (B1) | | <service>, <service> | | 1 | 03 | |
+| I2 | <name>: <one-line intent> | | Engines | <service> | I1 | 2 | 04, 06 | |
 
 ## Decisions so far
 
@@ -46,7 +46,7 @@ Out of scope:
 ```
 
 - **Destination** fixes the scope. Behaviours are numbered `B1`, `B2`… (usually two or three) and never renumbered. Out-of-scope lines live here because scope is the destination's business: anything ruled beyond it never graduates from Fog and never appears in Decisions so far.
-- **Increments** uses the design document's columns ([DESIGN-FORMAT.md](./DESIGN-FORMAT.md)). Kind is `vertical (B<n>)`, `foundation → I<n>, …` or blank, as squadra defines them. `Decided by` lists ticket numbers here; Publish turns them into refs. `Published` stays blank until Publish fills it. IDs `I1`, `I2`… are never renumbered or reused. Before its first Publish a row may be edited freely; after it, a row changes only its `Published` status, and any other change means withdrawing it and adding a new ID. Withdrawn rows stay.
+- **Increments** uses the design document's columns ([DESIGN-FORMAT.md](./DESIGN-FORMAT.md)). Kind is `vertical (B<n>)`, `foundation → I<n>, …` or blank, as squadra defines them. `Pulse` and pulse milestones follow DESIGN-FORMAT's Pulses; a proving path's rows leave `Pulse` blank. `Decided by` lists ticket numbers here; Publish turns them into refs. `Published` stays blank until Publish fills it. IDs `I1`, `I2`… are never renumbered or reused. Before its first Publish a row may be edited freely; after it, a row changes only its `Published` status, and any other change means withdrawing it and adding a new ID. Withdrawn rows stay.
 - **Decisions so far** has one line per closed ticket, in the order closed, errands marked `(errand)`. A revised ticket's line is rewritten to point at its replacement.
 - **Fog** is in-scope and not yet sharp enough to ticket. The test is whether the question can be stated precisely now, not whether it can be answered. An increment that can't yet be named in settled terms is fog, not a row. When a patch graduates into tickets or rows, delete it here: nothing lives in two places.
 

@@ -1,12 +1,14 @@
 # Design document format
 
-The design document is what Publish writes: one per map, at `docs/design/<map>.md`, outside `.scratch/`. It is the Published Language that `design-to-board` reads to put increments on squadra's board. It is never a copy of `map.md`: fog, ticket bodies and errands stay in the map.
+The design document is what Publish writes: one per map, at `docs/design/<map>.md`, outside `.scratch/`. It is the Published Language that `design-to-board` reads to put increments on squadra's board, and that plumb reads for each service's declaration. It is never a copy of `map.md`: fog, ticket bodies and errands stay in the map.
 
-It has two parts. The **contract** (front matter, Services, Increments, Rules and planning assumptions) is what `design-to-board` reads. The **record** (Destination, Decisions) is for people; the translator never reads it.
+It has two parts. The **contract** (front matter, Services, Contracts, Increments, Rules and planning assumptions) is what `design-to-board` and plumb read. The **record** (Destination, Decisions) is for people; neither reads it.
+
+Its words for services, layers, contracts and calls are the Service decomposition context's (`docs/service-decomposition/GLOSSARY.md`); pulse, pulse milestone and proving path are Wayfinder's.
 
 ```markdown
 ---
-format: wayfinder-design/1
+format: wayfinder-design/2
 map: <map>
 status: cleared
 revision: 1
@@ -28,27 +30,40 @@ changed: []
 
 ## Services
 
-| Service | Layer | Encapsulates | Introduced in |
-|---------|-------|--------------|---------------|
-| <name> | Manager / Engine / ResourceAccess / Client / Utility | <the volatility it hides; required for a new service> | I2 |
-| <name> | ResourceAccess | | |
+| Service | Layer | Encapsulates | Introduced in | Calls |
+|---------|-------|--------------|---------------|-------|
+| <name> | Manager / Engine / ResourceAccess / Client / Utility | <the volatility it hides; required for a new service> | I2 | <name>, <name> |
+| <name> | ResourceAccess | | | none |
+| <name> | Utility | | | |
+
+## Contracts
+
+| Service | Contract | Operation | Input | Output | Type pair |
+|---------|----------|-----------|-------|--------|-----------|
+| <name> | <contract> | <domain verb> | <type> | <type> | Command→Result |
+| <name> | <contract> | <domain verb> | <type> | | Spec |
 
 ## Increments
 
-| ID | Increment | Kind | Touches | Depends on | Order | Decided by | Published |
-|----|-----------|------|---------|------------|-------|------------|-----------|
-| I1 | <name>: <one-line intent> | vertical (B1) | <service>, <service> | | 1 | scratch:wayfinder/<map>/03-<slug>.md | r1 |
-| I2 | <name>: <one-line intent> | foundation → I3 | <service> | I1 | 2 | scratch:wayfinder/<map>/04-<slug>.md | r1, withdrawn r2 |
+| ID | Increment | Kind | Pulse | Touches | Depends on | Order | Decided by | Published |
+|----|-----------|------|-------|---------|------------|-------|------------|-----------|
+| I1 | <name>: <one-line intent> | vertical (B1) | | <service>, <service> | | 1 | scratch:wayfinder/<map>/03-<slug>.md | r1 |
+| I2 | <name>: <one-line intent> | | ResourceAccess | <service> | I1 | 2 | scratch:wayfinder/<map>/04-<slug>.md | r1 |
+| I3 | ResourceAccess complete: <one-line intent> | foundation → I4 | ResourceAccess | | I2 | 3 | scratch:wayfinder/<map>/04-<slug>.md | r1 |
+| I4 | <name>: <one-line intent> | | Engines | <service> | I3 | 4 | scratch:wayfinder/<map>/05-<slug>.md | r1 |
 
 ## Rules and planning assumptions
 
 - Rule: at most 2 changed services (new or modified) per increment.
+- Rule: an Engine may call ResourceAccess. The Manager owns the unit of work; an Engine reads and writes through ResourceAccess inside it and never opens or commits one.
+- Rule: build by layers, in pulses in this order: Utilities and build infrastructure, Resources, ResourceAccess, Engines, Managers, Clients. Within a pulse, one service per increment and no `Depends on` between increments. Each pulse closes with its pulse milestone, and every increment in the next pulse depends only on that pulse milestone.
+- Proving path: <subsystem>, I1.
 - Assumption: at most 2 concurrent runners, one reviewer.
 ```
 
 ## Front matter
 
-- `format`: always `wayfinder-design/1`.
+- `format`: always `wayfinder-design/2`. Version 1 had no `Calls`, Contracts or `Pulse`. Publish writes a revision of a version-1 document as version 2 and adds `v2-from: <revision>` to its front matter. Rows first published before that revision keep a blank `Pulse`, and the pulse checks skip them, both as rows checked and as `Depends on` targets.
 - `map`: the map's directory name.
 - `status`: `cleared` (the translator may read it) or `revising` (it may not).
 - `revision`: starts at 1; each Publish after the first adds 1.
@@ -56,11 +71,49 @@ changed: []
 
 ## Sections
 
-- **Destination**: copied from the map's Destination, without the out-of-scope lines. Behaviours `B1`, `B2`… keep their map numbers.
+- **Destination**: copied from the map's Destination, without the out-of-scope lines. Behaviours `B1`, `B2`… keep their map numbers. A behaviour is a use case in Löwy's sense; "one Manager per use case" is checked in review only (pending with Juval: if B<n> isn't a use case in his sense, the term drops and the composition rule shrinks to "Clients call only Managers").
 - **Decisions**: one line per current decision, each with its ticket's `scratch:` ref. A revised ticket appears only through its replacement. Errands never appear.
-- **Services**: only the services this map creates or changes. `Introduced in` names the one increment that creates a new service and is blank for an existing one; it is the only place a service is called new. `Encapsulates` is required for a new service.
-- **Increments**: the map's Increments table, with `Decided by` as `scratch:` refs. Kind is `vertical (B<n>)`, `foundation → I<n>, …`, or blank (an increment with neither attribute), as squadra's glossary defines them. A foundation names rows in this table only; a map enables another map's increment through that increment's `Depends on: <map>:<ID>`. `Touches` holds service names only, each declared in Services. `Depends on` holds increment IDs, or `<map>:<ID>` for an increment in another map. `Order` puts the critical path first.
-- **Rules and planning assumptions**: rule lines (the integration rule above) apart from resource lines. A line belongs here only if changing it would make Rich revise the map.
+- **Services**: the services this map creates, changes or calls. Each row is one of two kinds:
+  - A **declaring row** is for a service the map creates (`Introduced in`) or changes (named in an increment's `Touches`). Its `Calls` cell is the service's **declaration**: `none` if it calls nothing, or the complete set of services it calls directly once the map is delivered, never the change. A queued call is written `<name> (queued)`.
+  - A **referenced row** is for a service the map neither creates nor changes, listed only because a declaring row calls it. It has a Layer; its `Encapsulates`, `Introduced in` and `Calls` are blank. It is never a declaration.
+
+  `Introduced in` names the one increment that creates a new service and is blank for an existing one; it is the only place a service is called new. `Encapsulates` is required for a new service. A blank `Calls` on a declaring row is a failure, never read as `none`. The 2-service rule counts `Touches` only, so referenced rows don't count toward it.
+- **Contracts**: the operations of every service the map creates and of every service whose contract it changes (adds, removes or renames an operation, or changes one of its types). Like `Calls`, a service's rows are its complete contract once the map is delivered: a removed operation is simply absent. A service has one or two contracts. Each row is one operation: a domain verb, its input type, its output type and its type pair:
+
+  | Layer | Type pair |
+  |---|---|
+  | Manager | `Command→Result` (a state change) or `Query→Result` (a read) |
+  | Engine | `Facts→Plan` |
+  | ResourceAccess | `Spec→Rows`; for a write, `Spec→Rows` when the caller needs what was stored, such as a generated identity, and `Spec` (Output blank) otherwise. A bare identity is a legal input |
+  | Utility, Client | blank |
+
+  `Query→Result` is pending Juval's confirmation that Löwy has no conflicting kind for a read at the Manager. Operations read as business verbs, not CRUD. Operation count is per contract: the guideline is 3–5, and `design-to-board` warns at 12 to 19 operations and again at 20 or more, never fails. It also warns on a CRUD verb in an operation name.
+- **Increments**: the map's Increments table, with `Decided by` as `scratch:` refs. Kind is `vertical (B<n>)`, `foundation → I<n>, …`, or blank (an increment with neither attribute), as squadra's glossary defines them. A foundation names rows in this table only; a map enables another map's increment through that increment's `Depends on: <map>:<ID>`. `Pulse` is described in [Pulses](#pulses). `Touches` holds service names only, each with a declaring row in Services. `Depends on` holds increment IDs, or `<map>:<ID>` for an increment in another map. `Order` puts the critical path first.
+- **Rules and planning assumptions**: rule lines (the integration rule above) apart from resource lines. A line belongs here only if changing it would make Rich revise the map. Every document carries the three `Rule:` lines above as written: the integration rule, the Engine→ResourceAccess rule (DB-D20) and the build-by-layers rule (DB-D21). A map with a proving path adds its `Proving path:` line.
+
+## Pulses
+
+The build order is six pulses, always in this order. Each takes a `Pulse` value:
+
+| Pulse | An increment in it touches |
+|---|---|
+| `Utilities` (Utilities and build infrastructure) | one Utility, or no service for build infrastructure |
+| `Resources` | no service |
+| `ResourceAccess` | one ResourceAccess |
+| `Engines` | one Engine |
+| `Managers` | one Manager |
+| `Clients` | one Client |
+
+A pulse with no increments doesn't exist and has no pulse milestone. Within a pulse no increment depends on another, so the pulse's increments can run at once.
+
+Each pulse closes with one **pulse milestone**: integration and regression across that pulse. It is an increment with the same `Pulse` value, named `<Pulse> complete: <one-line intent>` (`Engines complete: …`); that exact prefix is what identifies it, since a `Resources` increment also touches no service. It touches no service and depends on every other increment in its pulse. Its Kind is `foundation → …` naming every increment of the next pulse, so check 12 enforces that every increment in the next pulse depends on it; the pulse milestone of the last pulse has a blank Kind. An increment in a later pulse depends on no other row of this map than that pulse milestone; an increment in the first pulse depends on no row of this map but proving-path rows.
+
+A **proving path** carries one behaviour through a subsystem whose decomposition hasn't been exercised, built ahead of the pulses. Its rows have a blank `Pulse` and are named in one Rules line, `Proving path: <subsystem>, <IDs>`, where `I1–I3` is short for I1, I2, I3. That line is how the pulse checks know to skip them.
+
+Pending with Juval (T2 ledger, Open items):
+- **Same-pulse edges.** A queued call into a new Manager, or a Utility calling a new Utility, needs a `Depends on` inside one pulse, which the build-by-layers rule forbids. Until he rules, such a map fails check 26 or check 21 and can't be published.
+- **Where a vertical increment sits.** Check 2 wants a `vertical (B<n>)` row per behaviour, but every pulse row touches one service. Which pulse row carries a behaviour, if any, is pending.
+- **Pulse milestones against check 5.** A pulse milestone is an increment, so check 5 counts it. Whether to exclude pulse milestones is pending.
 
 ## Increment identity
 
@@ -68,7 +121,7 @@ IDs `I1`, `I2`… are never renumbered or reused. A published row changes only i
 
 A live row never depends on a withdrawn row. When Publish withdraws a row, it also withdraws every live row that depends on it, directly or through other rows (the withdrawal cascade).
 
-A published foundation's `Kind` cell is frozen: withdrawing an increment it names doesn't change it.
+A published foundation's `Kind` cell is frozen: withdrawing an increment it names doesn't change it. So adding or replacing a row in a published pulse withdraws that pulse's pulse milestone and the previous one (whose Kind names the pulse), and the cascade withdraws every later pulse; Publish re-creates them under new IDs.
 
 ## Checks before `cleared`
 
@@ -79,18 +132,42 @@ From the map:
 1. No ticket on the map is `open` or `in progress`, and Fog is empty.
 2. Every behaviour has a vertical increment, and every vertical increment names a behaviour.
 3. Every `Decided by` ref appears in Decisions.
-4. Every increment is named in settled terms: run domain-modeling's `Lookup` on the terms in each increment name and behaviour, in the context the destination belongs to (the `GLOSSARY-MAP.md` context whose description covers it). A `rejected-form` hit fails. A term with no row is a plain word and passes; only a `GLOSSARY-SETTLED.md` row can fail this check. If no listed context covers the destination, no row applies: say so and pass.
-5. No more than about 6 live increments; past that, the map is split per subsystem instead of published.
+4. Every increment, operation and Engine is named in settled terms: run domain-modeling's `Lookup` on the terms in each increment name and behaviour, each operation in Contracts, and each Engine's name in Services, in the context the destination belongs to (the `GLOSSARY-MAP.md` context whose description covers it). A `rejected-form` hit fails. A term with no row is a plain word and passes; only a `GLOSSARY-SETTLED.md` row can fail this check. If no listed context covers the destination, no row applies: say so and pass.
+5. No more than about 6 live increments, pulse milestones included (pending with Juval, see [Pulses](#pulses)); past that, the map is split per subsystem instead of published.
 
 The translator's validation list (it fails loudly back to wayfinder if any of these fails, so wayfinder checks them first):
 
 6. `format` is known and `status` is `cleared`.
 7. IDs are unique, and withdrawn rows are still present.
-8. Every `Touches` entry is declared in Services.
-9. A service with an `Introduced in` is introduced by exactly one increment, and every other increment touching it depends on that one.
+8. Every `Touches` entry has a declaring row in Services.
+9. A service with an `Introduced in` is introduced by exactly one increment, and every other increment touching it has a path of `Depends on` edges to that one.
 10. Any two increments touching the same service have a path of `Depends on` edges between them.
 11. Each increment's `Touches` count is within the rule (at most 2 changed services).
 12. Each foundation increment's named increments depend on it.
 13. Order is consistent with the edges.
 14. A live row never depends on a withdrawn row.
 15. Each Kind is blank, `vertical (B<n>)` naming a behaviour in Destination, or `foundation → I<n>, …` naming rows in the table, live or withdrawn. A failure is reported as malformed Kind, quoting the cell and naming the failed part (form, unknown behaviour or unknown row).
+
+`Calls` (fail closed, so that leaving a cell out never quietly turns a service rules-only):
+
+16. Every service named in a `Calls` cell has a Services row.
+17. Every Services row has a Layer.
+18. A declaring row's `Calls` isn't blank.
+19. A referenced row's `Calls` is blank.
+
+Call edges:
+
+20. Every call edge obeys the composition rules: no call up or sideways, except a queued Manager→Manager call; Clients call only Managers and Utilities; no Engine→Engine and no ResourceAccess→ResourceAccess call; an Engine may call ResourceAccess; only a Manager→Manager call may be queued (the glossary's Queued call); any layer may call a Utility.
+21. When a declaring row A calls a service B that has an `Introduced in`, every live increment touching A has a path of `Depends on` edges to B's `Introduced in`.
+
+Contracts:
+
+22. Every service with an `Introduced in` has rows in Contracts, and every Contracts row's service has a declaring row.
+23. Each operation's type pair is one its service's Layer allows (the table in [Sections](#sections)), and Output is blank exactly when the type pair is `Spec`.
+
+Pulses (skipping the proving path's rows and rows published under version 1):
+
+24. Every other live row has a `Pulse` from the six, and every row named in the `Proving path:` line has a blank `Pulse`.
+25. Each increment in a pulse, apart from its pulse milestone, touches what the pulse allows (the table in [Pulses](#pulses)).
+26. No increment depends on another increment in its own pulse, except the pulse milestone on the pulse's other increments.
+27. Each pulse has exactly one pulse milestone, named `<Pulse> complete: …`, touching no service and depending on every other increment in its pulse. Its Kind names every increment of the next pulse (the next one in the order in [Pulses](#pulses) that has increments), and is blank for the last pulse. An increment in a later pulse depends on no row of this map but the pulse milestone of the previous pulse, and one in the first pulse on none but proving-path rows. A pulse milestone is the row whose Increment starts with `<Pulse> complete:`.

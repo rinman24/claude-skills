@@ -79,8 +79,8 @@ Only when the user explicitly says a closed decision changed. Never revise on yo
 
 ### Publish
 
-1. Run every check in [DESIGN-FORMAT.md](./DESIGN-FORMAT.md). If any fails, name each failure and write nothing.
-2. Write `docs/design/<map>.md`: the record and the contract built from the map, never a copy of `map.md`. Published rows already in the document keep their IDs; a changed row is withdrawn (`r1, withdrawn r2`) and replaced by a new ID. Withdrawing a row also withdraws every live row that depends on it (the withdrawal cascade in DESIGN-FORMAT's Increment identity).
+1. Run every check in [DESIGN-FORMAT.md](./DESIGN-FORMAT.md). If any fails, name each failure and write nothing. The four `Calls` checks (16–19) fail closed: a blank `Calls` on a declaring row is a failure, never read as `none`, and a callee with no Services row is a failure, never left out.
+2. Write `docs/design/<map>.md` as `wayfinder-design/2`: the record and the contract built from the map, never a copy of `map.md`. From the decisions, Services gets a declaring row with its complete `Calls` (or `none`) for each service the map creates or changes, and a referenced row (Layer only) for each other service a declaring row calls. Contracts gets the complete contract of each new service and each service whose contract changes. Increments carries the map's `Pulse` column, its pulse milestones and any proving path, and Rules carries DESIGN-FORMAT's three `Rule:` lines plus the `Proving path:` line if there is one. Published rows already in the document keep their IDs; a changed row is withdrawn (`r1, withdrawn r2`) and replaced by a new ID. Withdrawing a row also withdraws every live row that depends on it (the withdrawal cascade in DESIGN-FORMAT's Increment identity).
 3. Fill `Published` for every row new in this revision (`r<N>`), in the document and in the map.
 4. Set `status: cleared`, set `revision` (1, or one more than before) and `changed` (the sections that changed; empty on revision 1).
 5. Tell the user the document is cleared for `design-to-board`. Don't run it: it is a separate step the user starts.
