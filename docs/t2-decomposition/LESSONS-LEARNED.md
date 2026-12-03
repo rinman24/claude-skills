@@ -79,3 +79,18 @@ design-to-board (`docs/design-to-board/LESSONS-LEARNED.md`) still apply.
   T2-D7 on rebase. Before recording a ruling, fetch and take the next ID free
   on `origin/main` and on every open T2 PR, and say in the PR which IDs it
   claims.
+
+## 2026-12-03 · T2a
+
+- **A new column in a Published Language is a format version.** design-to-board's
+  reader matches the Services and Increments headers exactly, so adding
+  `Calls` and `Pulse` broke `wayfinder-design/1`. Before changing a document
+  format, grep the consumer for its header tuples and `FORMAT` constant, and
+  bump the version rather than widen the old one.
+- **Rejected forms slip in through possessives.** "the last pulse's
+  milestone" reads naturally and is a bare Milestone, which GLOSSARY-SETTLED
+  rejects. Grep the diff for each `_Avoid_` form of the terms you touched
+  before committing.
+- **Write a "complete set" rule once and reuse it.** `Calls` is the complete
+  set after delivery, never the change; giving Contracts the same rule made
+  removal expressible (an absent operation) without a new notation.

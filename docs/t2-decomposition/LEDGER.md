@@ -122,12 +122,14 @@ End:
 
 ## Rich's queue
 
-- [ ] Start T2a, wayfinder's DESIGN-FORMAT and the Publish step
-  (`/Users/richinman/Code/claude-skills/.claude/worktrees/t2-e/docs/t2-decomposition/handoffs/T2a-design-format.md`).
-  It is on the critical path, and T2b and T2c-2 wait on it.
+- [ ] Review and merge T2a's PR (`docs/t2a-design-format`): DESIGN-FORMAT
+  `wayfinder-design/2`. Then start T2b
+  (`/Users/richinman/Code/claude-skills/.claude/worktrees/docs+t2a-design-format/docs/t2-decomposition/handoffs/T2b-design-to-board-checks.md`).
+  T2c-2's handoff can be written once T2a merges.
 - [ ] `/ask-juval` on the four project-design items under [Open items](#open-items):
   same-pulse edges, milestones against check 5, Query→Result at the Manager,
-  and use case as B<n>. This doesn't block T2a, which marks them pending, but
+  use case as B<n>, and (new from T2a) where a vertical increment sits in a
+  pulsed plan. This doesn't block T2a, which marks them pending, but
   T2b's pulse checks need same-pulse edges and check 5 settled.
 - [ ] Before the first squadra run in the sandbox (T2-D7):
   1. Create the agent authoring identity as a machine user. Name it for its
@@ -151,8 +153,8 @@ End:
 |---|---|---|---|---|---|
 | S0 | Set up T2: this ledger, lessons, template, handoffs for T2-E and T2c-1; rule question 6 (T2-D1) | — | ~35K | done | |
 | T2-E | `/ask-eric` follow-up, then settle terms with the domain-modeling skill | — | ~60K | done | T2-D2–T2-D6. Created the Service decomposition glossary; added three Wayfinder terms, six GLOSSARY-MAP lines and 21 settled rows |
-| T2a | Wayfinder: DESIGN-FORMAT and the Publish step. Covers the `Calls` column and Services' declaring and referenced rows (T2-D4), contract operations and type pairs, DB-D20 and DB-D21 Rules lines, and the gap rulings (T2-D6) | T2-E | ~80K | todo | Splits if the gaps add more than ~20K |
-| T2b | design-to-board: composition-rule checks; `Depends on` derived from call edges; T2-D4's four `Calls` checks; operation-count warnings; pulse and milestone ordering | T2a | ~80K | todo | |
+| T2a | Wayfinder: DESIGN-FORMAT and the Publish step. Covers the `Calls` column and Services' declaring and referenced rows (T2-D4), contract operations and type pairs, DB-D20 and DB-D21 Rules lines, and the gap rulings (T2-D6) | T2-E | ~80K | done | Not split. DESIGN-FORMAT is now `wayfinder-design/2` (plugin 0.3.0): design-to-board's reader matches exact headers, so the new columns break version 1. Adds `Calls` and declaring/referenced rows, a Contracts section (Service, Contract, Operation, Input, Output, Type pair; the complete contract after delivery, like `Calls`), a `Pulse` column with pulse milestones named `<Pulse> complete: …` (Eric's first session wrote `<Layer> complete`; a pulse isn't a Layer, and two pulses have no Layer value), the `Proving path:` Rules line, and the DB-D20 and DB-D21 `Rule:` lines. Checks 16–27 are new: `Calls` 16–19 (fail closed), call edges 20–21, Contracts 22–23, pulses 24–27; check 4's `Lookup` now covers operation and Engine names, check 5 counts pulse milestones, and check 9 now asks for a path of `Depends on` edges rather than a direct one (pulse plans need it). The four Juval items, and a fifth found in review, are marked pending in the text. MAP-FORMAT gains `Pulse`; Publish builds the new sections |
+| T2b | design-to-board: composition-rule checks; `Depends on` derived from call edges; T2-D4's four `Calls` checks; operation-count warnings; pulse and pulse milestone ordering | T2a | ~80K | todo | Reads `wayfinder-design/2` (new Services header, Contracts section, `Pulse` column) and implements DESIGN-FORMAT checks 16–27 and check 9's path form, plus the operation-count and CRUD-verb warnings. Decide whether it still reads version 1. Pulse checks 26–27 wait on Juval's same-pulse ruling; build them as written and change them if he rules otherwise. May split into reader and checks |
 | T2c-1 | Sandbox skeleton (DB-D23) and T2-D1 | — | ~70K | done | Sandbox PR #17, merged 2026-10-29. Hand-written import-linter configs until T2c-2's generator replaces them. Two configs: composition rules in the required `import-direction` job; the allow-list in a separate, non-required `import-edges (advisory)` job, not `continue-on-error`, because a job that stays green hides the findings DB-D23's calibration counts. The fixtures are a test in the required job, not fixture branches: branches rot as `main` moves and nobody runs them, while the test runs on every PR and fails if a config is weakened. Seven of the nine fixtures cover edge kinds (call up; Client→non-Manager; Manager→Manager; Engine→Engine; RA→RA; undeclared edge; implementation import), and two have unlisted importers (a package and a module). "No queued calls into Engines or ResourceAccess" isn't import-visible. Ruleset B is disabled until T2-D7's identity exists |
 | T2c-2 | Create plumb's repo (`rinman24/plumb`). Build the config generator (`plumb config`): a per-service allow-list from each service's latest declaration, plus a rules-only tier (DB-D22). Build the config check (`plumb config --check`, T2-D2) and its separate CI job, and replace T2c-1's hand-written config | T2-E (name), T2a (format), T2c-1 | ~80K | todo | Includes the composite Action and the Azure step from T2C-STATE-OF-THE-ART §3 |
 | T2c-3 | Conformance check in plumb (`plumb conformance`), proved on seeded fixtures: a known surplus edge, a shortfall, an undeclared operation and a missing module against a hand-written document; it must report exactly those (DB-D23) | T2c-2 | ~80K | todo | JSON is the record and Markdown is rendered from it, with three outcomes per surface: `match`, `surplus`, `shortfall` (T2-D2) |
@@ -176,9 +178,14 @@ End:
   - **Use case as behaviour B<n>.** If B<n> isn't a use case in Löwy's sense,
     drop the term and shrink the check to "Clients call only Managers"
     (T2-D6).
+  - **Where a vertical increment sits (from T2a).** Check 2 wants a
+    `vertical (B<n>)` row per behaviour, but every pulse row touches one
+    service. Which pulse row carries a behaviour, if any, is a planning
+    rule. Found by T2a's review; marked pending in DESIGN-FORMAT.
 
-  T2a writes DB-D21 as ruled and the T2-D6 defaults. It marks these four as
-  pending rather than deciding them.
+  T2a wrote DB-D21 as ruled and the T2-D6 defaults, and marked these four
+  as pending in DESIGN-FORMAT (Sections, Pulses, check 5). As written, a
+  same-pulse edge fails check 21 or 26, and check 5 counts pulse milestones.
 
 ## Decisions
 
@@ -202,3 +209,4 @@ Sessions before S0 (T2c-R, T2c-R2, T2c-J) are logged in
 | S0 | 2026-10-28 | S0 · set up T2 (branch `docs/t2-s0`) | Created this ledger, `LESSONS-LEARNED.md`, `HANDOFF-TEMPLATE.md`, and handoffs for T2-E and T2c-1 (local under HD1, in the `t2-s0` worktree). Units T2a–T2-r5 sized from DB-D18–DB-D23 and the T2c rulings. Rich ruled question 6 (T2-D1). The port ledger's T2 row now points here | `/Users/richinman/Code/claude-skills/.claude/worktrees/t2-s0/docs/t2-decomposition/handoffs/T2-E-eric-followup.md`, `/Users/richinman/Code/claude-skills/.claude/worktrees/t2-s0/docs/t2-decomposition/handoffs/T2c-1-sandbox-skeleton.md` |
 | T2c-1 | 2026-10-28 | T2c-1 · sandbox skeleton (branch `docs/t2c-1-skeleton`; sandbox `feat/skeleton`) | Plan check passed. Identity conflicted: squadra and Claude sessions both open PRs as `rinman24`. Ran `/ask-juval` and Rich chose Juval's plan (T2-D7, first recorded as T2-D2 and renumbered when T2-E's T2-D2–T2-D6 merged first). Built the skeleton: sandbox PR #17, https://github.com/rinman24/squadra-sandbox/pull/17, open, CI green on both jobs, merge state CLEAN, waiting on Rich. Rulesets `26103469` (active) and `26103470` (disabled). Amended T2-D1 | None. T2c-2 waits on T2-E (the name) and T2a (the format); write its handoff once both are done |
 | T2-E | 2026-10-29 | T2-E · `/ask-eric` follow-up and settled terms (branch `docs/t2-e-eric`) | Eric's follow-up session (`2026-10-28-eric-decomposition-vocabulary-followup.md`) was adopted as written, and the tool is named plumb. Rulings T2-D2–T2-D6. domain-modeling, with Eric's review, created `docs/service-decomposition/GLOSSARY.md` (29 terms) and added Pulse, Pulse milestone and Proving path to Wayfinder's glossary, six GLOSSARY-MAP lines and 21 GLOSSARY-SETTLED rows. `<tool>` replaced by plumb. Four project-design items went to Open items for Juval | `/Users/richinman/Code/claude-skills/.claude/worktrees/t2-e/docs/t2-decomposition/handoffs/T2a-design-format.md` |
+| T2a | 2026-12-03 | T2a · DESIGN-FORMAT and Publish (branch `docs/t2a-design-format`) | Unit done, not split. DESIGN-FORMAT bumped to `wayfinder-design/2` with `Calls`, Contracts, `Pulse`, pulse milestones, the proving-path line, the DB-D20/DB-D21 `Rule:` lines and checks 16–27; MAP-FORMAT and Publish follow. A fresh-agent review against DB-D19–DB-D22, T2-D4 and T2-D6 found 13 items; 11 fixed, one rejected (queued calls follow the glossary's Queued call), one added to Open items for Juval (where a vertical increment sits). No new decision IDs claimed; the version bump is a consequence of the reader's exact-header match, noted in the T2a row | `/Users/richinman/Code/claude-skills/.claude/worktrees/docs+t2a-design-format/docs/t2-decomposition/handoffs/T2b-design-to-board-checks.md` |
