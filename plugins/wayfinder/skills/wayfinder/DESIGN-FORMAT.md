@@ -51,12 +51,14 @@ changed: []
 | I2 | <name>: <one-line intent> | | ResourceAccess | <service> | I1 | 2 | scratch:wayfinder/<map>/04-<slug>.md | r1 |
 | I3 | ResourceAccess complete: <one-line intent> | foundation → I4 | ResourceAccess | | I2 | 3 | scratch:wayfinder/<map>/04-<slug>.md | r1 |
 | I4 | <name>: <one-line intent> | | Engines | <service> | I3 | 4 | scratch:wayfinder/<map>/05-<slug>.md | r1 |
+| I5 | Engines complete: <one-line intent> | foundation → I6 | Engines | | I4 | 5 | scratch:wayfinder/<map>/05-<slug>.md | r1 |
+| I6 | <name>: <behaviour end to end> | vertical (B2) | Acceptance | | I5 | 6 | scratch:wayfinder/<map>/03-<slug>.md | r1 |
 
 ## Rules and planning assumptions
 
 - Rule: at most 2 changed services (new or modified) per increment.
 - Rule: an Engine may call ResourceAccess. The Manager owns the unit of work; an Engine reads and writes through ResourceAccess inside it and never opens or commits one.
-- Rule: build by layers, in pulses in this order: Utilities and build infrastructure, Resources, ResourceAccess, Engines, Managers, Clients. Within a pulse, one service per increment and no `Depends on` between increments. Each pulse closes with its pulse milestone, and every increment in the next pulse depends only on that pulse milestone.
+- Rule: build by layers, in pulses in this order: Utilities and build infrastructure, Resources, ResourceAccess, Engines, Managers, Clients, then Acceptance. Utilities and Managers split into numbered stages when a service calls a same-layer service new in this map. Within a pulse, one service per increment and no `Depends on` between increments. Each layer pulse closes with its pulse milestone, and every increment in the next pulse depends only on that pulse milestone. Acceptance holds one `vertical (B<n>)` row per behaviour the proving path doesn't carry.
 - Proving path: <subsystem>, I1.
 - Assumption: at most 2 concurrent runners, one reviewer.
 ```
@@ -71,7 +73,7 @@ changed: []
 
 ## Sections
 
-- **Destination**: copied from the map's Destination, without the out-of-scope lines. Behaviours `B1`, `B2`… keep their map numbers. A behaviour is a use case in Löwy's sense; "one Manager per use case" is checked in review only (pending with Juval: if B<n> isn't a use case in his sense, the term drops and the composition rule shrinks to "Clients call only Managers").
+- **Destination**: copied from the map's Destination, without the out-of-scope lines. Behaviours `B1`, `B2`… keep their map numbers. A behaviour is a use case in Löwy's sense: one trigger from one Client, carried by a call chain through the layers. A destination line that bundles two triggers is written as two behaviours. A behaviour in which one use case queues a deferred one (a queued Manager→Manager call) is still one behaviour. Two rules are checked in review only, because the document declares calls per service, not per use case: Clients do not call multiple Managers in the same use case, and Managers do not queue calls to more than one Manager in the same use case.
 - **Decisions**: one line per current decision, each with its ticket's `scratch:` ref. A revised ticket appears only through its replacement. Errands never appear.
 - **Services**: the services this map creates, changes or calls. Each row is one of two kinds:
   - A **declaring row** is for a service the map creates (`Introduced in`) or changes (named in an increment's `Touches`). Its `Calls` cell is the service's **declaration**: `none` if it calls nothing, or the complete set of services it calls directly once the map is delivered, never the change. A queued call is written `<name> (queued)`.
@@ -87,33 +89,35 @@ changed: []
   | ResourceAccess | `Spec→Rows`; for a write, `Spec→Rows` when the caller needs what was stored, such as a generated identity, and `Spec` (Output blank) otherwise. A bare identity is a legal input |
   | Utility, Client | blank |
 
-  `Query→Result` is pending Juval's confirmation that Löwy has no conflicting kind for a read at the Manager. Operations read as business verbs, not CRUD. Operation count is per contract: the guideline is 3–5, and `design-to-board` warns at 12 to 19 operations and again at 20 or more, never fails. It also warns on a CRUD verb in an operation name.
+  Operations read as business verbs, not CRUD. Operation count is per contract: the guideline is 3–5, and `design-to-board` warns at 12 to 19 operations and again at 20 or more, never fails. It also warns on a CRUD verb in an operation name, and when every operation on a Manager's contracts is `Query→Result`: a Manager with no state change to sequence is probably expendable, a pass-through to its ResourceAccess.
 - **Increments**: the map's Increments table, with `Decided by` as `scratch:` refs. Kind is `vertical (B<n>)`, `foundation → I<n>, …`, or blank (an increment with neither attribute), as squadra's glossary defines them. A foundation names rows in this table only; a map enables another map's increment through that increment's `Depends on: <map>:<ID>`. `Pulse` is described in [Pulses](#pulses). `Touches` holds service names only, each with a declaring row in Services. `Depends on` holds increment IDs, or `<map>:<ID>` for an increment in another map. `Order` puts the critical path first.
 - **Rules and planning assumptions**: rule lines (the integration rule above) apart from resource lines. A line belongs here only if changing it would make Rich revise the map. Every document carries the three `Rule:` lines above as written: the integration rule, the Engine→ResourceAccess rule (DB-D20) and the build-by-layers rule (DB-D21). A map with a proving path adds its `Proving path:` line.
 
 ## Pulses
 
-The build order is six pulses, always in this order. Each takes a `Pulse` value:
+The build order is six layer pulses and a closing Acceptance pulse, always in this order. Each takes a `Pulse` value:
 
 | Pulse | An increment in it touches |
 |---|---|
-| `Utilities` (Utilities and build infrastructure) | one Utility, or no service for build infrastructure |
+| `Utilities` (Utilities and build infrastructure), then `Utilities 2`, `Utilities 3`… | one Utility, or no service for build infrastructure |
 | `Resources` | no service |
 | `ResourceAccess` | one ResourceAccess |
 | `Engines` | one Engine |
-| `Managers` | one Manager |
+| `Managers`, then `Managers 2`, `Managers 3`… | one Manager |
 | `Clients` | one Client |
+| `Acceptance` | no service |
 
 A pulse with no increments doesn't exist and has no pulse milestone. Within a pulse no increment depends on another, so the pulse's increments can run at once.
 
-Each pulse closes with one **pulse milestone**: integration and regression across that pulse. It is an increment with the same `Pulse` value, named `<Pulse> complete: <one-line intent>` (`Engines complete: …`); that exact prefix is what identifies it, since a `Resources` increment also touches no service. It touches no service and depends on every other increment in its pulse. Its Kind is `foundation → …` naming every increment of the next pulse, so check 12 enforces that every increment in the next pulse depends on it; the pulse milestone of the last pulse has a blank Kind. An increment in a later pulse depends on no other row of this map than that pulse milestone; an increment in the first pulse depends on no row of this map but proving-path rows.
+**Stages.** Utilities and Managers are the only layers with legal same-layer calls: a Utility may call a Utility, and a Manager may queue a call to a Manager. When a service in one of them calls a same-layer service new in this map, the caller's increment goes in a later stage: `Managers 2` after `Managers`, and so on, in number order within the layer's place in the order. Each stage is a pulse in every sense in this section and in the checks, with its own pulse milestone (`Managers 2 complete: …`). An increment is in stage k > 1 only if it touches a service whose declaration calls a same-layer service introduced in stage k − 1; every other increment stays in the first stage, so pulses stay as wide as possible. A cycle among new same-layer services has no stage order: the map is a design defect and goes back to wayfinder.
+
+Each layer pulse closes with one **pulse milestone**: integration and regression across that pulse. It is an increment with the same `Pulse` value, named `<Pulse> complete: <one-line intent>` (`Engines complete: …`); that exact prefix is what identifies it, since a `Resources` increment also touches no service. It touches no service and depends on every other increment in its pulse. Its Kind is `foundation → …` naming every increment of the next pulse, so check 12 enforces that every increment in the next pulse depends on it; the last layer pulse's milestone names the Acceptance rows, and has a blank Kind only if the map has no Acceptance rows. An increment in a later pulse depends on no other row of this map than that pulse milestone; an increment in the first pulse depends on no row of this map but proving-path rows.
+
+**Acceptance.** A behaviour is observable only once its call chain runs over integrated layers, so no layer row and no layer milestone carries one. The Acceptance pulse comes after the last layer pulse and holds one row per behaviour the proving path doesn't carry. Each row has Kind `vertical (B<n>)`, touches no service, depends only on the last layer pulse's milestone, and demonstrates that behaviour's call chain end to end. The Acceptance pulse has no pulse milestone: the map is done when its Acceptance rows are. A behaviour the proving path carries keeps its `vertical (B<n>)` on the proving path's last row and gets no Acceptance row; the layer milestones after it cover its regression.
 
 A **proving path** carries one behaviour through a subsystem whose decomposition hasn't been exercised, built ahead of the pulses. Its rows have a blank `Pulse` and are named in one Rules line, `Proving path: <subsystem>, <IDs>`, where `I1–I3` is short for I1, I2, I3. That line is how the pulse checks know to skip them.
 
-Pending with Juval (T2 ledger, Open items):
-- **Same-pulse edges.** A queued call into a new Manager, or a Utility calling a new Utility, needs a `Depends on` inside one pulse, which the build-by-layers rule forbids. Until he rules, such a map fails check 26 or check 21 and can't be published.
-- **Where a vertical increment sits.** Check 2 wants a `vertical (B<n>)` row per behaviour, but every pulse row touches one service. Which pulse row carries a behaviour, if any, is pending.
-- **Pulse milestones against check 5.** A pulse milestone is an increment, so check 5 counts it. Whether to exclude pulse milestones is pending.
+**Execution complexity** is what check 5 limits: E − N + 2 over the map's live rows and the `Depends on` edges between them, after adding a virtual start node that feeds every row with no predecessor in the map and a virtual end node fed by every row with no successor in the map. For a pulsed map it comes to Σ(pulse width − 1) + 1: pulse milestones, stages and single-row pulses add nothing, and only parallel width counts.
 
 ## Increment identity
 
@@ -121,7 +125,7 @@ IDs `I1`, `I2`… are never renumbered or reused. A published row changes only i
 
 A live row never depends on a withdrawn row. When Publish withdraws a row, it also withdraws every live row that depends on it, directly or through other rows (the withdrawal cascade).
 
-A published foundation's `Kind` cell is frozen: withdrawing an increment it names doesn't change it. So adding or replacing a row in a published pulse withdraws that pulse's pulse milestone and the previous one (whose Kind names the pulse), and the cascade withdraws every later pulse; Publish re-creates them under new IDs.
+A published foundation's `Kind` cell is frozen: withdrawing an increment it names doesn't change it. So adding or replacing a row in a published pulse withdraws that pulse's pulse milestone, if it has one, and the previous one (whose Kind names the pulse), and the cascade withdraws every later pulse, Acceptance included; Publish re-creates them under new IDs.
 
 ## Checks before `cleared`
 
@@ -133,7 +137,7 @@ From the map:
 2. Every behaviour has a vertical increment, and every vertical increment names a behaviour.
 3. Every `Decided by` ref appears in Decisions.
 4. Every increment, operation and Engine is named in settled terms: run domain-modeling's `Lookup` on the terms in each increment name and behaviour, each operation in Contracts, and each Engine's name in Services, in the context the destination belongs to (the `GLOSSARY-MAP.md` context whose description covers it). A `rejected-form` hit fails. A term with no row is a plain word and passes; only a `GLOSSARY-SETTLED.md` row can fail this check. If no listed context covers the destination, no row applies: say so and pass.
-5. No more than about 6 live increments, pulse milestones included (pending with Juval, see [Pulses](#pulses)); past that, the map is split per subsystem instead of published.
+5. Both limits hold; if either fails, the map is split per subsystem instead of published. (a) The execution complexity of the map's live rows, proving-path rows included and withdrawn rows excluded, is at most 12 ([Pulses](#pulses)). (b) The map introduces or touches at most three Managers (counted from `Introduced in` and `Touches`).
 
 The translator's validation list (it fails loudly back to wayfinder if any of these fails, so wayfinder checks them first):
 
@@ -167,7 +171,9 @@ Contracts:
 
 Pulses (skipping the proving path's rows and rows published under version 1):
 
-24. Every other live row has a `Pulse` from the six, and every row named in the `Proving path:` line has a blank `Pulse`.
+24. Every other live row has a `Pulse` from the table in [Pulses](#pulses) (a stage number only on `Utilities` or `Managers`), and every row named in the `Proving path:` line has a blank `Pulse`.
 25. Each increment in a pulse, apart from its pulse milestone, touches what the pulse allows (the table in [Pulses](#pulses)).
 26. No increment depends on another increment in its own pulse, except the pulse milestone on the pulse's other increments.
-27. Each pulse has exactly one pulse milestone, named `<Pulse> complete: …`, touching no service and depending on every other increment in its pulse. Its Kind names every increment of the next pulse (the next one in the order in [Pulses](#pulses) that has increments), and is blank for the last pulse. An increment in a later pulse depends on no row of this map but the pulse milestone of the previous pulse, and one in the first pulse on none but proving-path rows. A pulse milestone is the row whose Increment starts with `<Pulse> complete:`.
+27. Each layer pulse (each stage counts as one) has exactly one pulse milestone, named `<Pulse> complete: …`, touching no service and depending on every other increment in its pulse. Its Kind names every increment of the next pulse (the next one in the order in [Pulses](#pulses) that has increments); the last layer pulse's names the Acceptance rows, and is blank only if there are none. The Acceptance pulse has no pulse milestone, and each of its rows has Kind `vertical (B<n>)`. An increment in a later pulse depends on no row of this map but the pulse milestone of the previous pulse, and one in the first pulse on none but proving-path rows. A pulse milestone is the row whose Increment starts with `<Pulse> complete:`.
+28. Stages are justified and ordered: an increment in stage k > 1 touches a service whose declaration calls a same-layer service introduced in stage k − 1; no stage is skipped; and the new same-layer services' calls have no cycle.
+29. No behaviour has both an Acceptance row and a `vertical (B<n>)` row on the proving path.
