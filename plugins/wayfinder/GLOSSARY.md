@@ -36,13 +36,27 @@ _Avoid_: slice, vertical slice
 squadra's unit of delivery, as wayfinder charts it in a map and lists it in the design document. Attributes as squadra defines them: _Vertical_, _Foundation_.
 _Avoid_: infrastructure increment
 
+**Behaviour**:
+One line of a map's destination, numbered B<n>, observable end to end; a use case in Service decomposition's sense, so one trigger from one Client.
+
 **Pulse**:
-One step of the build order: the increments that each introduce or change one service, with no `Depends on` between them, closed by a pulse milestone.
-_Avoid_: phase, wave, sprint
+One step of the build order: increments with no `Depends on` between them, so they can run at once. Every pulse is a layer pulse except the last, the Behaviours pulse.
+_Avoid_: phase, wave, sprint, stage, sub-pulse
+
+**Layer pulse**:
+A pulse that builds one part of the build order (Utilities and build infrastructure, Resources, ResourceAccess, Engines, Managers or Clients); each increment in it touches at most one service, and it closes with a pulse milestone. Utilities and Managers may take more than one, numbered from the second (`Managers 2`).
+
+**Behaviours pulse**:
+The last pulse: one vertical increment per behaviour the proving path doesn't carry, each touching no service; it has no pulse milestone, and the map is done when its rows are.
+_Avoid_: acceptance pulse, release pulse
 
 **Pulse milestone**:
-The increment that closes a pulse with integration and regression across that pulse; it touches no service.
+The increment that closes a layer pulse with integration and regression across that pulse; it touches no service.
 _Avoid_: gate, checkpoint, milestone
+
+**Execution complexity**:
+The complexity of a map's increment network: E − N + 2 over its live rows and their in-map `Depends on` edges, with a virtual start and end node; check 5 caps it at 12. For a pulsed map it is Σ(pulse width − 1) + 1.
+_Avoid_: cyclomatic complexity
 
 **Proving path**:
 The increments, ordered by their dependencies, that carry one behaviour through a subsystem whose decomposition hasn't been exercised, built ahead of the pulses.

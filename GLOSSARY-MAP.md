@@ -3,7 +3,7 @@
 ## Contexts
 
 - [Wayfinder](./plugins/wayfinder/GLOSSARY.md): charts the way to one destination and publishes a design document
-- design-to-board (`./plugins/design-to-board/`, no glossary yet): transcribes a cleared design document into increments on squadra's board and never designs; its language is the reconcile's translation table (row state × item Lifecycle → action) and the Origin format `<map>:<ID>`
+- design-to-board (`./plugins/design-to-board/`, no glossary yet): transcribes a cleared design document into increments on squadra's board and never designs; its language is the reconcile's translation table (row state × item Lifecycle → action) and the Origin format `<map>:<ID>`; its acceptance run is a sandbox run proving the tool; it is not a map's Behaviours pulse
 - [Service decomposition](./docs/service-decomposition/GLOSSARY.md): Löwy's Method as target repos apply it: layers, contracts, type pairs and call edges, and the checks that hold a build to its design document
 - plumb (`rinman24/plumb`, no glossary: it coins no terms): generates the import-linter config from cleared design documents and the service layout, and runs the config check and the conformance check
 

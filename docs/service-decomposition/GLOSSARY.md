@@ -39,7 +39,10 @@ _Avoid_: async call, event
 The one package that constructs and wires services, and so may import their implementation modules.
 
 **Use case**:
-Löwy's name for a behaviour B<n> in a design document; the two are one concept.
+Löwy's required behaviour of the system: one trigger from one Client, carried by a call chain through the layers. In a design document each behaviour B<n> is one use case; one that queues a deferred use case through a queued call is still one.
+
+**Expendable Manager**:
+A Manager with no sequence to encapsulate, existing only to satisfy the guidelines; in Löwy's Method always a design flaw. design-to-board warns when every operation on a Manager's contracts is `Query→Result`, its most likely sign.
 
 ### Contracts
 
