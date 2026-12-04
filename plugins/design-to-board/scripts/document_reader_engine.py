@@ -1,7 +1,7 @@
 """The strict reader: DESIGN-FORMAT's grammar exactly; anything else is a document defect (DB-D7).
 
-It reads the contract (front matter, Services, Increments, Rules and planning
-assumptions) and the behaviour IDs in Destination, which check 15 needs.
+It reads the contract (front matter, Services, Contracts, Increments, Rules and
+planning assumptions) and the behaviour IDs in Destination, which check 15 needs.
 Decisions is record only and is not read.
 """
 
@@ -12,22 +12,29 @@ import re
 from contracts import (
     LAYERS,
     SECTIONS,
+    Call,
     DesignDocument,
     Failure,
     FrontMatter,
     IncrementRow,
+    Operation,
     Service,
+    TypePair,
 )
 
 GRAMMAR = "grammar"
 DOCUMENT_FIX = "revise the map in wayfinder and Publish again; don't edit the document by hand"
 
 FRONT_MATTER_KEYS = ("format", "map", "status", "revision", "changed")
+V2_FROM = "v2-from"  # optional: the revision a version-1 document was first published as version 2
 STATUSES = ("cleared", "revising")
-SERVICES_HEADER = ("Service", "Layer", "Encapsulates", "Introduced in")
+SERVICES_HEADER = ("Service", "Layer", "Encapsulates", "Introduced in", "Calls")
+CONTRACTS_HEADER = ("Service", "Contract", "Operation", "Input", "Output", "Type pair")
 INCREMENTS_HEADER = (
-    "ID", "Increment", "Kind", "Touches", "Depends on", "Order", "Decided by", "Published",
+    "ID", "Increment", "Kind", "Pulse", "Touches", "Depends on", "Order", "Decided by", "Published",
 )
+NO_CALLS = "none"
+QUEUED_CALL = re.compile(r"(\S(?:.*\S)?) \(queued\)")
 
 MAP_NAME = r"[a-z0-9][a-z0-9._-]*"
 ROW_ID = re.compile(r"I[1-9]\d*")
@@ -37,6 +44,7 @@ POSITIVE_INT = re.compile(r"[1-9]\d*")
 PUBLISHED = re.compile(r"r([1-9]\d*)(?:, withdrawn r([1-9]\d*))?")
 INTEGRATION_RULE = re.compile(r"- Rule: at most (\d+) changed services\b.*")
 RULES_LINE = re.compile(r"- (?:Rule|Assumption): \S.*")
+PROVING_PATH = re.compile(r"- Proving path: ([^,]*\S),((?: I[1-9]\d*(?:–I[1-9]\d*)?,)* I[1-9]\d*(?:–I[1-9]\d*)?)")
 SEPARATOR = re.compile(r"\|(?:\s*:?-+:?\s*\|)+")
 
 
@@ -68,8 +76,9 @@ class DocumentReaderEngine:
         values: dict[str, str] = {}
         for number, line in enumerate(lines[1:end], start=2):
             key, sep, value = line.partition(":")
-            if not sep or key not in FRONT_MATTER_KEYS:
-                failures.append(_failure(number, f"front matter line `{line}` isn't one of {', '.join(FRONT_MATTER_KEYS)}"))
+            if not sep or key not in (*FRONT_MATTER_KEYS, V2_FROM):
+                keys = ", ".join((*FRONT_MATTER_KEYS, V2_FROM))
+                failures.append(_failure(number, f"front matter line `{line}` isn't one of {keys}"))
             elif key in values:
                 failures.append(_failure(number, f"front matter repeats `{key}`"))
             else:
@@ -94,11 +103,18 @@ class DocumentReaderEngine:
             failures.append(_failure("front matter", f"`changed: {values['changed']}` isn't a list of section names"))
         elif values["revision"] == "1" and names:
             failures.append(_failure("front matter", "`changed` must be empty on revision 1"))
+        v2_from = values.get(V2_FROM)
+        if v2_from is not None and not (
+            POSITIVE_INT.fullmatch(v2_from) and POSITIVE_INT.fullmatch(values["revision"])
+            and 1 < int(v2_from) <= int(values["revision"])
+        ):
+            failures.append(_failure("front matter", f"`{V2_FROM}: {v2_from}` isn't a revision after 1, up to `revision`"))
         if failures:
             return None, failures, end + 1
 
         front_matter = FrontMatter(
-            values["format"], values["map"], values["status"], int(values["revision"]), names
+            values["format"], values["map"], values["status"], int(values["revision"]), names,
+            int(v2_from) if v2_from is not None else None,
         )
         return front_matter, [], end + 1
 
@@ -111,12 +127,15 @@ class DocumentReaderEngine:
 
         behaviours = self._read_behaviours(sections.get("Destination", []), failures)
         services = self._read_services(sections.get("Services", []), failures)
+        operations = self._read_contracts(sections.get("Contracts", []), failures)
         increments = self._read_increments(sections.get("Increments", []), front_matter, failures)
-        max_changed = self._read_rules(sections.get("Rules and planning assumptions", []), failures)
+        max_changed, proving_path = self._read_rules(sections.get("Rules and planning assumptions", []), failures)
 
         if failures:
             return None, failures
-        return DesignDocument(front_matter, behaviours, services, increments, max_changed), []
+        return DesignDocument(
+            front_matter, behaviours, services, operations, increments, max_changed, proving_path
+        ), []
 
     def _split_sections(
         self, lines: list[str], start: int, failures: list[Failure]
@@ -191,7 +210,7 @@ class DocumentReaderEngine:
     def _read_services(self, lines: list[tuple[int, str]], failures: list[Failure]) -> tuple[Service, ...]:
         services: list[Service] = []
         names: set[str] = set()
-        for number, (name, layer, encapsulates, introduced_in) in self._read_table(
+        for number, (name, layer, encapsulates, introduced_in, calls_cell) in self._read_table(
             "Services", SERVICES_HEADER, lines, failures
         ):
             row_failures = len(failures)
@@ -199,16 +218,60 @@ class DocumentReaderEngine:
                 failures.append(_failure(number, "a service has no name"))
             elif name in names:
                 failures.append(_failure(number, f"service `{name}` is declared twice"))
-            if layer not in LAYERS:
+            # A blank Layer is check 17's, not a grammar failure.
+            if layer and layer not in LAYERS:
                 failures.append(_failure(number, f"`{name}` has layer `{layer}`; expected one of {', '.join(LAYERS)}"))
             if introduced_in and not ROW_ID.fullmatch(introduced_in):
                 failures.append(_failure(number, f"`{name}` Introduced in `{introduced_in}` isn't an increment ID"))
             if introduced_in and not encapsulates:
                 failures.append(_failure(number, f"`{name}` is new (Introduced in {introduced_in}) but Encapsulates is blank"))
+            calls = self._read_calls(number, name, calls_cell, failures)
             if len(failures) == row_failures:
                 names.add(name)
-                services.append(Service(name, layer, encapsulates, introduced_in or None, number))
+                services.append(Service(name, layer, encapsulates, introduced_in or None, calls, number))
         return tuple(services)
+
+    def _read_calls(
+        self, number: int, name: str, cell: str, failures: list[Failure]
+    ) -> tuple[Call, ...] | None:
+        """Blank is None (not declared); `none` is the empty tuple; otherwise the callees, queued ones marked."""
+        if not cell:
+            return None
+        if cell == NO_CALLS:
+            return ()
+        calls: list[Call] = []
+        for entry in _list(cell):
+            queued = QUEUED_CALL.fullmatch(entry)
+            callee = queued.group(1) if queued else entry
+            if not callee or callee == NO_CALLS or "(" in callee or ")" in callee:
+                failures.append(_failure(number, f"`{name}` Calls entry `{entry}` isn't `<service>` or `<service> (queued)`"))
+            elif callee in {call.callee for call in calls}:
+                failures.append(_failure(number, f"`{name}` Calls names `{callee}` twice"))
+            else:
+                calls.append(Call(callee, queued is not None))
+        return tuple(calls)
+
+    def _read_contracts(self, lines: list[tuple[int, str]], failures: list[Failure]) -> tuple[Operation, ...]:
+        operations: list[Operation] = []
+        seen: set[tuple[str, str, str]] = set()
+        for number, (service, contract, operation, input_type, output, type_pair) in self._read_table(
+            "Contracts", CONTRACTS_HEADER, lines, failures
+        ):
+            before = len(failures)
+            for column, value in (("Service", service), ("Contract", contract), ("Operation", operation)):
+                if not value:
+                    failures.append(_failure(number, f"a Contracts row has no {column}"))
+            if type_pair and type_pair not in {pair.value for pair in TypePair}:
+                pairs = ", ".join(pair.value for pair in TypePair)
+                failures.append(_failure(number, f"Type pair `{type_pair}` isn't blank or one of {pairs}"))
+            if (service, contract, operation) in seen:
+                failures.append(_failure(number, f"operation `{operation}` appears twice on `{service}` `{contract}`"))
+            if len(failures) == before:
+                seen.add((service, contract, operation))
+                operations.append(Operation(
+                    service, contract, operation, input_type, output, TypePair(type_pair) if type_pair else None, number,
+                ))
+        return tuple(operations)
 
     def _read_increments(
         self, lines: list[tuple[int, str]], front_matter: FrontMatter, failures: list[Failure]
@@ -223,7 +286,7 @@ class DocumentReaderEngine:
     def _read_increment(
         self, number: int, cells: tuple[str, ...], front_matter: FrontMatter, failures: list[Failure]
     ) -> IncrementRow | None:
-        row_id, name, kind, touches, depends_on, order, decided_by, published = cells
+        row_id, name, kind, pulse, touches, depends_on, order, decided_by, published = cells
         before = len(failures)
         if not ROW_ID.fullmatch(row_id):
             failures.append(_failure(number, f"ID `{row_id}` isn't `I<n>`"))
@@ -254,17 +317,27 @@ class DocumentReaderEngine:
         if len(failures) > before:
             return None
         return IncrementRow(
-            row_id, name, kind, touches_list, depends_list, int(order), decided_list,
+            row_id, name, kind, pulse, touches_list, depends_list, int(order), decided_list,
             published_in, withdrawn_in, number,
         )
 
-    def _read_rules(self, lines: list[tuple[int, str]], failures: list[Failure]) -> int:
+    def _read_rules(self, lines: list[tuple[int, str]], failures: list[Failure]) -> tuple[int, tuple[str, ...]]:
+        """The integration rule's limit and the proving path's row IDs (empty with no `Proving path:` line)."""
         limits: list[int] = []
+        paths: list[tuple[str, ...]] = []
         for number, line in lines:
             if not line.strip():
                 continue
+            if line.startswith("- Proving path:"):
+                path = PROVING_PATH.fullmatch(line)
+                ids = _proving_path_ids(path.group(2)) if path else None
+                if ids is None:
+                    failures.append(_failure(number, f"`{line}` isn't `- Proving path: <subsystem>, <IDs>`"))
+                else:
+                    paths.append(ids)
+                continue
             if not RULES_LINE.fullmatch(line):
-                failures.append(_failure(number, f"`{line}` isn't `- Rule: …` or `- Assumption: …`"))
+                failures.append(_failure(number, f"`{line}` isn't `- Rule: …`, `- Assumption: …` or `- Proving path: …`"))
                 continue
             match = INTEGRATION_RULE.fullmatch(line)
             if match:
@@ -274,5 +347,18 @@ class DocumentReaderEngine:
                 "Rules and planning assumptions",
                 "exactly one integration rule `- Rule: at most <n> changed services …` is required",
             ))
-            return 0
-        return limits[0]
+        if len(paths) > 1:
+            failures.append(_failure("Rules and planning assumptions", "at most one `- Proving path:` line"))
+        return (limits[0] if len(limits) == 1 else 0), (paths[0] if len(paths) == 1 else ())
+
+
+def _proving_path_ids(cell: str) -> tuple[str, ...] | None:
+    """`I1, I3–I5` as (I1, I3, I4, I5); None for a backwards range or a repeated ID."""
+    ids: list[str] = []
+    for entry in _list(cell):
+        first, _, last = entry.partition("–")
+        low, high = int(first[1:]), int((last or first)[1:])
+        if high < low:
+            return None
+        ids += [f"I{n}" for n in range(low, high + 1)]
+    return tuple(ids) if len(set(ids)) == len(ids) else None
