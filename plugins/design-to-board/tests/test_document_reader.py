@@ -76,3 +76,11 @@ def test_grammar_failures_are_all_collected(make_document, validate) -> None:
     result = validate(make_document(*GRAMMAR["unknown layer"], *GRAMMAR["bad Order"], *GRAMMAR["blank Published"]))
 
     assert [f.row for f in result.failures] == ["line 29", "line 48", "line 48"]
+
+
+def test_proving_path_naming_a_row_not_in_increments_fails(make_document, validate) -> None:
+    result = validate(make_document(("- Proving path: invoicing, I1–I4", "- Proving path: invoicing, I1–I4, I9")))
+
+    assert [(f.check, f.reason) for f in result.failures] == [
+        ("grammar", "the proving path names I9, which isn't in Increments"),
+    ]

@@ -11,6 +11,7 @@ I3_DEPENDS = "PortalClient | I1 | 3 |"
 I4_ROW = "| I4 | Raise on delivery"
 I4_ORDER = "OrderAccess | I1 | 2 | scratch:wayfinder/billing/03-invoice-trigger.md | r2 |"
 STATUS = "status: cleared"
+PROVING_PATH = "- Proving path: invoicing, I1–I4"
 MANAGER_CALLS = "| I1 | InvoiceAccess, OrderAccess, Clock |"
 PORTAL_ROW = "| PortalClient | Client | | | InvoiceManager |"
 CLOCK_ROW = "| Clock | Utility | | | |"
@@ -36,8 +37,8 @@ def test_valid_document_passes(make_document, validate) -> None:
 FAILING = {
     "check 6, version 1": (("format: wayfinder-design/2", "format: wayfinder-design/1"),),
     "check 6, revising": ((STATUS, "status: revising"),),
-    "check 7, duplicate ID": ((I4_ROW, "| I3 | Raise on delivery"),),
-    "check 7, missing row": ((I4_ROW, "| I5 | Raise on delivery"),),
+    "check 7, duplicate ID": ((I4_ROW, "| I3 | Raise on delivery"), (PROVING_PATH, "- Proving path: invoicing, I1–I3")),
+    "check 7, missing row": ((I4_ROW, "| I5 | Raise on delivery"), (PROVING_PATH, "- Proving path: invoicing, I1–I3, I5")),
     "check 8": ((I3_TOUCHES, "| MobileClient, PortalClient |"),),
     "check 10": ((I3_TOUCHES, "| OrderAccess, PortalClient |"),),
     "check 11": (("at most 2 changed services", "at most 1 changed services"),),
@@ -210,3 +211,30 @@ def test_warnings_reach_the_report_without_blocking(make_document, make_fake_squ
 
     assert result.failures == ()
     assert result.notes[0].startswith("warning (CRUD verb) · InvoiceAccess · ")
+
+
+def test_check_22_reports_contracts_only_services_in_table_order(make_document, validate) -> None:
+    result = validate(make_document(
+        (STORE, STORE + "\n| Zeta | Z | settle_z | ZSpec | | |\n| Alpha | A | settle_a | ASpec | | |"),
+        (CLOCK_ROW, CLOCK_ROW + "\n| Zeta | Utility | | | |\n| Alpha | Utility | | | |"),
+    ))
+
+    assert [(f.check, f.row) for f in result.failures if f.check == "check 22"] == [("check 22", "Zeta"), ("check 22", "Alpha")]
+
+
+def test_check_20_names_the_call_up(make_document, validate) -> None:
+    result = validate(make_document(*FAILING["check 20 (composition rules), call up"]))
+
+    assert result.failures[0].reason == "calls `InvoiceManager`: ResourceAccess→Manager is a call up or sideways"
+
+
+@pytest.mark.parametrize("name", ["UPDATE_ORDER", "GETInvoice", "Create", "delete2"])
+def test_crud_verb_warns_whatever_the_case(name, make_document, validate) -> None:
+    result = validate(make_document((STORE, f"| {name} | InvoiceSpec | | Spec |")))
+
+    assert [line.split(" · ")[0] for line in result.warnings] == ["warning (CRUD verb)"]
+
+
+@pytest.mark.parametrize("name", ["GETTERInvoice", "settle_invoice", "Updater"])
+def test_crud_verb_ignores_words_that_only_start_like_one(name, make_document, validate) -> None:
+    assert validate(make_document((STORE, f"| {name} | InvoiceSpec | | Spec |"))).warnings == ()

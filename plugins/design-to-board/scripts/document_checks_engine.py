@@ -40,7 +40,9 @@ OPERATIONS_WARN_AT = 12
 OPERATIONS_WARN_AGAIN_AT = 20
 # DB-D19's "business verbs, not CRUD": an operation whose first word is one of these.
 CRUD_VERBS = frozenset({"create", "read", "update", "delete", "insert", "upsert", "select", "get", "set", "put", "patch"})
-FIRST_WORD = re.compile(r"[A-Za-z][a-z]*")
+# The leading word: an all-caps run before a capitalised word, `_`, a digit or the end (`GETInvoice`, `UPDATE_ORDER`),
+# else a letter and its lower-case run (`createInvoice`, `Create`).
+FIRST_WORD = re.compile(r"[A-Z]+(?=[A-Z][a-z]|_|\d|$)|[A-Za-z][a-z]*")
 
 # The callee Layers each caller Layer may call directly (check 20); a queued call is Manager→Manager only.
 CALLABLE = {
@@ -183,8 +185,12 @@ class DocumentChecksEngine:
             if service.introduced_in is not None and service.name not in with_operations:
                 failures.append(_failure(22, service.name, f"is new (Introduced in {service.introduced_in}) but has no Contracts rows"))
         declaring = {service.name for service in document.services if document.declaring(service)}
-        for name in sorted(with_operations - declaring):
-            failures.append(_failure(22, name, "has Contracts rows but no declaring row in Services"))
+        reported: set[str] = set()
+        for operation in document.operations:
+            name = operation.service
+            if name not in declaring and name not in reported:
+                reported.add(name)
+                failures.append(_failure(22, name, "has Contracts rows but no declaring row in Services"))
         return failures
 
     def _check_23(self, document: DesignDocument, services: dict[str, Service]) -> list[Failure]:
@@ -342,7 +348,7 @@ def _composition_breach(caller: str, callee: str, call: Call) -> str | None:
         return "Clients call only Managers and Utilities"
     if caller == callee:
         return f"no {caller}→{callee} call"
-    return f"a {caller} doesn't call a {callee} (no call up or sideways)"
+    return f"{caller}→{callee} is a call up or sideways"
 
 
 def _reachability(rows: dict[str, IncrementRow]) -> dict[str, set[str]]:

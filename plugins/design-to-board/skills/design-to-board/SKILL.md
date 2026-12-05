@@ -13,7 +13,8 @@ document is wayfinder's Published Language
 this skill reads it and never designs. The work is done by a deterministic
 script; you are its Client.
 
-It reads the document strictly and runs checks 6–23 (warnings block nothing), reads squadra's board
+It reads the document strictly and runs checks 6–23 (warnings block nothing). It doesn't run check 5 or
+the pulse checks 24–29 yet, so it doesn't judge `Pulse` values or execution complexity. It reads squadra's board
 with `squadra board origins` (run it in the target repo; squadra finds its own
 `squadra.toml`), and reconciles the two into a plan: withdrawals first, then
 queues in dependency order. It then writes the plan through `squadra board

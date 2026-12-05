@@ -130,6 +130,13 @@ class DocumentReaderEngine:
         operations = self._read_contracts(sections.get("Contracts", []), failures)
         increments = self._read_increments(sections.get("Increments", []), front_matter, failures)
         max_changed, proving_path = self._read_rules(sections.get("Rules and planning assumptions", []), failures)
+        if not failures:
+            ids = {row.id for row in increments}
+            for row_id in proving_path:
+                if row_id not in ids:
+                    failures.append(_failure(
+                        "Rules and planning assumptions", f"the proving path names {row_id}, which isn't in Increments",
+                    ))
 
         if failures:
             return None, failures
