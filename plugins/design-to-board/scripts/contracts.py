@@ -4,16 +4,39 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass
+from enum import StrEnum
 
-FORMAT = "wayfinder-design/1"
+FORMAT = "wayfinder-design/2"
 SECTIONS = (
     "Destination",
     "Decisions",
     "Services",
+    "Contracts",
     "Increments",
     "Rules and planning assumptions",
 )
-LAYERS = ("Manager", "Engine", "ResourceAccess", "Client", "Utility")
+MANAGER, ENGINE, RESOURCE_ACCESS, CLIENT, UTILITY = "Manager", "Engine", "ResourceAccess", "Client", "Utility"
+LAYERS = (MANAGER, ENGINE, RESOURCE_ACCESS, CLIENT, UTILITY)
+
+
+class TypePair(StrEnum):
+    """A contract operation's type pair. Always qualified in code: a bare `Plan` is the reconcile's Plan."""
+
+    COMMAND_TO_RESULT = "Command→Result"
+    QUERY_TO_RESULT = "Query→Result"
+    FACTS_TO_PLAN = "Facts→Plan"
+    SPEC_TO_ROWS = "Spec→Rows"
+    SPEC = "Spec"
+
+
+# The type pairs each Layer allows (DESIGN-FORMAT, Sections, Contracts); Utility and Client leave it blank.
+TYPE_PAIRS_BY_LAYER: Mapping[str, tuple[TypePair, ...]] = {
+    MANAGER: (TypePair.COMMAND_TO_RESULT, TypePair.QUERY_TO_RESULT),
+    ENGINE: (TypePair.FACTS_TO_PLAN,),
+    RESOURCE_ACCESS: (TypePair.SPEC_TO_ROWS, TypePair.SPEC),
+    UTILITY: (),
+    CLIENT: (),
+}
 
 EXIT_VALID = 0
 EXIT_FAILED_NOTHING_WRITTEN = 1
@@ -36,14 +59,40 @@ class FrontMatter:
     status: str
     revision: int
     changed: tuple[str, ...]
+    v2_from: int | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class Call:
+    """One entry of a `Calls` cell."""
+
+    callee: str
+    queued: bool
 
 
 @dataclass(frozen=True, slots=True)
 class Service:
+    """A Services row. `layer` is blank when the cell is (check 17); `calls` is None for a blank `Calls` cell, never
+    read as `none`, which is the empty tuple."""
+
     name: str
     layer: str
     encapsulates: str
     introduced_in: str | None
+    calls: tuple[Call, ...] | None
+    line: int
+
+
+@dataclass(frozen=True, slots=True)
+class Operation:
+    """A Contracts row; `type_pair` is None when the cell is blank."""
+
+    service: str
+    contract: str
+    operation: str
+    input: str
+    output: str
+    type_pair: TypePair | None
     line: int
 
 
@@ -52,6 +101,7 @@ class IncrementRow:
     id: str
     name: str
     kind: str
+    pulse: str
     touches: tuple[str, ...]
     depends_on: tuple[str, ...]
     order: int
@@ -79,8 +129,15 @@ class DesignDocument:
     front_matter: FrontMatter
     behaviours: tuple[str, ...]
     services: tuple[Service, ...]
+    operations: tuple[Operation, ...]
     increments: tuple[IncrementRow, ...]
     max_changed_services: int
+    proving_path: tuple[str, ...] = ()
+
+    def declaring(self, service: Service) -> bool:
+        """A service the map creates (`Introduced in`) or changes (in any row's `Touches`, withdrawn rows included:
+        a withdrawn row's work may be delivered, and a declaration never quietly becomes a reference)."""
+        return service.introduced_in is not None or any(service.name in row.touches for row in self.increments)
 
 
 @dataclass(frozen=True, slots=True)
@@ -101,6 +158,7 @@ class ValidationResult:
     document: DesignDocument | None
     failures: tuple[Failure, ...]
     front_matter: FrontMatter | None = None
+    warnings: tuple[str, ...] = ()
 
     @property
     def valid(self) -> bool:
