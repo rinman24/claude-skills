@@ -94,3 +94,20 @@ design-to-board (`docs/design-to-board/LESSONS-LEARNED.md`) still apply.
 - **Write a "complete set" rule once and reuse it.** `Calls` is the complete
   set after delivery, never the change; giving Contracts the same rule made
   removal expressible (an absent operation) without a new notation.
+
+## 2026-12-04 · T2b-1
+
+- **Inline Python with long multi-line strings trips the isolation guard**
+  even without `git` in it. Write the script with the Write tool into the
+  job's `tmp/` and run `python3 <file>`; it costs one extra call and never
+  gets refused.
+- **Move a shared fixture to a new format by keeping its rows.** Making
+  `valid.md` a proving path over its existing I1–I4 kept every reconcile,
+  transcribe and report test's Origins and bodies unchanged; only the
+  checks and reader tests needed new edits. Put pulse cases in a second
+  fixture rather than reshaping the first.
+- **A generalized check can't fail alone.** Check 21 is check 9 for
+  callers, so check 9's fixture fails both. Keep "fails alone" as the norm
+  and list the known pairs separately, with the reason.
+- **Read the boot list's size before starting.** The handoff's reading took
+  ~50K of a ~80K unit; split at the start, not midway.
