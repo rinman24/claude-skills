@@ -1,7 +1,16 @@
 # Handoff: <ID> · <unit title>
 
-Copy to `docs/t2-decomposition/handoffs/<ID>-<slug>.md` (local under HD1, not committed) and fill in. Rich starts a fresh `claude` session in
-`~/Code/claude-skills` and gives it this file (paste it, or send its path).
+Copy to `~/Code/claude-skills/docs/t2-decomposition/handoffs/<ID>-<slug>.md`
+in the main checkout, never a worktree (local under HD1, not committed), and
+fill in. Rich starts a fresh `claude` session in `~/Code/claude-skills` and
+gives it this file (paste it, or send its path).
+
+## How to write to Rich
+
+Use ASD-STE100 Simplified Technical English where possible, in all text to
+Rich. You can use software engineering terms, domain terms and other
+necessary terms that ASD-STE100 does not include. Keep all text technically
+correct. Keep it short where possible.
 
 ## Context
 
