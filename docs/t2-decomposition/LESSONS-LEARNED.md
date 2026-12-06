@@ -94,3 +94,22 @@ design-to-board (`docs/design-to-board/LESSONS-LEARNED.md`) still apply.
 - **Write a "complete set" rule once and reuse it.** `Calls` is the complete
   set after delivery, never the change; giving Contracts the same rule made
   removal expressible (an absent operation) without a new notation.
+
+## 2026-12-05 · T2-D11 follow-up
+
+- **Check numbers are names in use.** design-to-board's checks engine and
+  tests cite DESIGN-FORMAT checks by number, so a new check goes at the end
+  under its own group heading, never inserted mid-list. Grep the consumer for
+  check numbers before proposing a placement.
+- **A ruling that says "check N already enforces it" needs the check's text
+  quoted.** T2-D11 (3) claimed check 9 enforced a live `Introduced in`; it
+  didn't, and the gap reached review. Quote the check beside the claim.
+- **Say what each cell is before ruling on its default.** Records
+  (`Encapsulates`, `Introduced in`) follow history; declarations (`Calls`)
+  follow the code and leave an entry out when in doubt. Mixing the two gave
+  one cell two defaults.
+- **Board skills may refuse model invocation.** `ask-juval` and `ask-eric`
+  sometimes reject the Skill tool. Save the context bundle to a file first,
+  so the consult is verbatim whoever starts it, and give Rich the exact
+  command to type.
+
