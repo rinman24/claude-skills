@@ -126,9 +126,14 @@ End:
   `wayfinder-design/2`. Then start T2b
   (`/Users/richinman/Code/claude-skills/.claude/worktrees/docs+t2a-design-format/docs/t2-decomposition/handoffs/T2b-design-to-board-checks.md`).
   T2c-2's handoff can be written once T2a merges.
-- [ ] Review and merge T2b-1's PR (`feat/t2b-design-to-board-checks`), then start T2b-2 from its handoff.
+- [x] Review and merge T2b-1's PR #41 (`feat/t2b-design-to-board-checks`). Merged 2026-12-06 (`4e078ea`).
 - [x] DESIGN-FORMAT question from T2b-1 (withdrawn rows and declaring). `/ask-juval` ruled; adopted as T2-D11.
-- [ ] Review and merge the DESIGN-FORMAT wording PR for T2-D11 (`docs/t2-d11-declaring-rows`).
+- [ ] Review and merge PR #42 (`docs/t2-d11-declaring-rows`: T2-D11 and T2-D12
+  wording). `origin/main` is merged in, with the ledger conflicts resolved.
+- [ ] Start T2b-2 from `T2b-2-pulse-checks.md` (in the `t2b` worktree's
+  `docs/t2-decomposition/handoffs/`), read with
+  `/Users/richinman/Code/claude-skills/docs/t2-decomposition/handoffs/T2b-2-addendum-T2-D12.md`
+  (check 9, 5(b), check 21, fixtures).
 - [x] `/ask-juval` on the five project-design items from T2a. Ruled as
   T2-D8 (2026-12-03) and written into DESIGN-FORMAT on T2a's branch.
 - [x] `/ask-eric` on the words T2-D8 brings into Wayfinder, then `/ask-juval`
@@ -152,13 +157,6 @@ End:
      it to the sandbox's `main` through a PR (ruleset A blocks direct pushes).
   2. Reinstall squadra at `main`.
   3. Run `squadra init --check --provider github` there.
-- [ ] Merge PR #41 (T2b-1), then PR #42 (T2-D11 and T2-D12 wording). Before
-  merging #42, `git merge origin/main` into it (never rebase). Expect
-  conflicts in this ledger: keep Decisions in order T2-D10, T2-D11, T2-D12,
-  and keep both branches' queue items and session-log rows.
-- [ ] Copy the T2-D12 addendum into the T2b-2 handoff (the session couldn't
-  write outside its worktree): `cp /Users/richinman/Code/claude-skills/.claude/worktrees/t2-d11/docs/t2-decomposition/handoffs/T2b-2-addendum-T2-D12.md /Users/richinman/Code/claude-skills/.claude/worktrees/t2b/docs/t2-decomposition/handoffs/`.
-  T2b-2 reads it with `T2b-2-pulse-checks.md` (check 9, 5(b), fixtures).
 - [ ] Three format questions from #41's reviews: a blank Contracts Input, a
   warning for more than two contracts, and whether a `Calls` entry may name
   its own service (a queued Manager or Utility self-call passes check 20).
@@ -166,7 +164,7 @@ End:
   compares with the previous revision's `Calls`, which a
   `wayfinder-design/1` previous revision doesn't have. Proposed: skip the
   clause when the previous revision is version 1. Context bundle (local):
-  `/Users/richinman/Code/claude-skills/.claude/worktrees/t2-d11/docs/t2-decomposition/handoffs/ask-juval-check30-v1.md`.
+  `/Users/richinman/Code/claude-skills/docs/t2-decomposition/handoffs/ask-juval-check30-v1.md`.
 
 ## Work items
 
