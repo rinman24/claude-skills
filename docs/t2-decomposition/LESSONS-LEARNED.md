@@ -112,3 +112,14 @@ design-to-board (`docs/design-to-board/LESSONS-LEARNED.md`) still apply.
   sometimes reject the Skill tool. Save the context bundle to a file first,
   so the consult is verbatim whoever starts it, and give Rich the exact
   command to type.
+
+## 2026-12-05 · T2-MR
+
+- **A blanket "no failures yet" guard hides failures.** The proving-path ID
+  check ran only when nothing else had failed, so it surfaced a run late.
+  Guard on the one input it depends on (Increments read cleanly) instead.
+- **A new ruling widens old checks too.** T2-D11 (1) made withdrawn rows'
+  `Touches` declaring, but check 8 still scanned live rows only. After a
+  ruling, grep the checks engine for every check that filters to `live`.
+- **The job's `tmp/` dies with the job.** Save a board context bundle in the
+  worktree's local `handoffs/`, beside the handoff that cites it.
