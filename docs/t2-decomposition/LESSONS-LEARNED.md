@@ -112,4 +112,3 @@ design-to-board (`docs/design-to-board/LESSONS-LEARNED.md`) still apply.
   sometimes reject the Skill tool. Save the context bundle to a file first,
   so the consult is verbatim whoever starts it, and give Rich the exact
   command to type.
-

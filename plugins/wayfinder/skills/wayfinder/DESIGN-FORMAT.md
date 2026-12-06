@@ -144,7 +144,7 @@ The translator's validation list (it fails loudly back to wayfinder if any of th
 6. `format` is known and `status` is `cleared`.
 7. IDs are unique, and withdrawn rows are still present.
 8. Every `Touches` entry has a declaring row in Services.
-9. A service's `Introduced in` names exactly one increment, and that increment lists the service in its `Touches`. If it is live, every other live increment touching the service has a path of `Depends on` edges to it; if it is withdrawn (the service is stranded), no live increment touches the service.
+9. A service with a non-blank `Introduced in`: it names exactly one increment, and that increment lists the service in its `Touches`. If it is live, every other live increment touching the service has a path of `Depends on` edges to it; if it is withdrawn (the service is stranded), no live increment touches the service.
 10. Any two increments touching the same service have a path of `Depends on` edges between them.
 11. Each increment's `Touches` count is within the rule (at most 2 changed services).
 12. Each foundation increment's named increments depend on it.
