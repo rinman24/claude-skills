@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 from contracts import (
     BoardReadError,
     BoardWriteError,
@@ -56,7 +58,7 @@ class DesignToBoardManager:
         self._reconcile = reconcile
 
     def validate(self, path: str) -> ValidationResult:
-        """Read the document at `path` and run checks 6–15; every failure is collected."""
+        """Read the document at `path` and run checks 6–23; every failure is collected, warnings beside them."""
         text = self._document_access.read_text(path)
         if text is None:
             return ValidationResult(None, (Failure("input", path, "no readable file at this path", INPUT_FIX),))
@@ -71,7 +73,8 @@ class DesignToBoardManager:
         document, failures = self._reader.read_body(text, front_matter, body_start)
         if document is None:
             return ValidationResult(None, tuple(failures), front_matter)
-        return ValidationResult(document, tuple(self._checks.check_document(document)), front_matter)
+        failures = tuple(self._checks.check_document(document))
+        return ValidationResult(document, failures, front_matter, tuple(self._checks.warnings(document)))
 
     def dry_run(self, path: str, parent_arg: int | None) -> ReconcileResult:
         """Validate, read the board and reconcile; writes nothing. Board checks only on a valid document;
@@ -105,7 +108,14 @@ class DesignToBoardManager:
         return TranscribeResult(result, tuple(done))
 
     def _reconcile_board(self, path: str, parent_arg: int | None) -> tuple[ReconcileResult, Snapshot]:
+        """The reconcile, with the document's warnings ahead of its notes."""
         validation = self.validate(path)
+        result, snapshot = self._reconcile_validated(validation, parent_arg)
+        if validation.warnings:
+            result = replace(result, notes=validation.warnings + result.notes)
+        return result, snapshot
+
+    def _reconcile_validated(self, validation: ValidationResult, parent_arg: int | None) -> tuple[ReconcileResult, Snapshot]:
         front_matter = validation.front_matter
         if front_matter is None:
             return ReconcileResult(None, validation.failures), {}

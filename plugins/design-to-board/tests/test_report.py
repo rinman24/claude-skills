@@ -109,7 +109,7 @@ def test_failing_document_reports_document_and_parent_failures_and_exits_1(make_
     assert completed.returncode == 1
     assert completed.stdout.splitlines() == [
         f"design-to-board: failed, nothing written (2 failures in {path})",
-        "check 14 · I3 · depends on I2, which is withdrawn · revise the map in wayfinder and Publish again",
+        "check 14 · I3 · depends on I2, which is withdrawn · revise the map in wayfinder and Publish again (wayfinder's Publish checks missed this)",
         "--parent · map billing · --parent is required on the map's first run (no `billing:` Origin is on the board) "
         "· re-run with --parent <the parent item ID>",
     ]
