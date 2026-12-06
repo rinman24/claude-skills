@@ -111,3 +111,32 @@ design-to-board (`docs/design-to-board/LESSONS-LEARNED.md`) still apply.
   and list the known pairs separately, with the reason.
 - **Read the boot list's size before starting.** The handoff's reading took
   ~50K of a ~80K unit; split at the start, not midway.
+
+## 2026-12-05 · T2-D11 follow-up
+
+- **Check numbers are names in use.** design-to-board's checks engine and
+  tests cite DESIGN-FORMAT checks by number, so a new check goes at the end
+  under its own group heading, never inserted mid-list. Grep the consumer for
+  check numbers before proposing a placement.
+- **A ruling that says "check N already enforces it" needs the check's text
+  quoted.** T2-D11 (3) claimed check 9 enforced a live `Introduced in`; it
+  didn't, and the gap reached review. Quote the check beside the claim.
+- **Say what each cell is before ruling on its default.** Records
+  (`Encapsulates`, `Introduced in`) follow history; declarations (`Calls`)
+  follow the code and leave an entry out when in doubt. Mixing the two gave
+  one cell two defaults.
+- **Board skills may refuse model invocation.** `ask-juval` and `ask-eric`
+  sometimes reject the Skill tool. Save the context bundle to a file first,
+  so the consult is verbatim whoever starts it, and give Rich the exact
+  command to type.
+
+## 2026-12-05 · T2-MR
+
+- **A blanket "no failures yet" guard hides failures.** The proving-path ID
+  check ran only when nothing else had failed, so it surfaced a run late.
+  Guard on the one input it depends on (Increments read cleanly) instead.
+- **A new ruling widens old checks too.** T2-D11 (1) made withdrawn rows'
+  `Touches` declaring, but check 8 still scanned live rows only. After a
+  ruling, grep the checks engine for every check that filters to `live`.
+- **The job's `tmp/` dies with the job.** Save a board context bundle in the
+  worktree's local `handoffs/`, beside the handoff that cites it.
