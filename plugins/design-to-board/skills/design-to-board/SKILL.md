@@ -1,6 +1,6 @@
 ---
 name: design-to-board
-description: Transcribe a cleared wayfinder design document (docs/design/<map>.md) into increments on squadra's board; it never designs. Validates the document (`wayfinder-design/2`; DESIGN-FORMAT checks 6–23, with operation-count, CRUD-verb and expendable-Manager warnings), reads squadra's board, reconciles the two and writes the withdrawals and queues through `squadra board`; `--dry-run` prints the plan and writes nothing. User-invoked only, after wayfinder's Publish says the document is cleared.
+description: Transcribe a cleared wayfinder design document (docs/design/<map>.md) into increments on squadra's board; it never designs. Validates the document (`wayfinder-design/2`; DESIGN-FORMAT checks 5–29, with operation-count, CRUD-verb and expendable-Manager warnings), reads squadra's board, reconciles the two and writes the withdrawals and queues through `squadra board`; `--dry-run` prints the plan and writes nothing. User-invoked only, after wayfinder's Publish says the document is cleared.
 argument-hint: <docs/design/<map>.md> [--parent <id>] [--dry-run]
 disable-model-invocation: true
 ---
@@ -13,8 +13,9 @@ document is wayfinder's Published Language
 this skill reads it and never designs. The work is done by a deterministic
 script; you are its Client.
 
-It reads the document strictly and runs checks 6–23 (warnings block nothing). It doesn't run check 5 or
-the pulse checks 24–29 yet, so it doesn't judge `Pulse` values or execution complexity. It reads squadra's board
+It reads the document strictly and runs checks 5–29 (warnings block nothing), check 5's two limits and the
+pulse checks 24–29 included; checks 1–4 are wayfinder's, and so is check 30. A `Behaviours` row's issue body
+states its deliverable: an end-to-end test, tests only. It reads squadra's board
 with `squadra board origins` (run it in the target repo; squadra finds its own
 `squadra.toml`), and reconciles the two into a plan: withdrawals first, then
 queues in dependency order. It then writes the plan through `squadra board

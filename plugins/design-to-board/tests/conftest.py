@@ -22,12 +22,9 @@ def default_document_text() -> str:
     return (FIXTURES / "valid.md").read_text(encoding="utf-8")
 
 
-@pytest.fixture
-def make_document(tmp_path: Path, default_document_text: str) -> Callable[..., Path]:
-    """Write the valid document with each (old, new) replacement applied once; return its path."""
-
+def _edited_document_factory(tmp_path: Path, base: str) -> Callable[..., Path]:
     def _factory(*replacements: tuple[str, str]) -> Path:
-        text = default_document_text
+        text = base
         for old, new in replacements:
             assert text.count(old) == 1, f"fixture edit must match exactly once: {old!r}"
             text = text.replace(old, new)
@@ -36,6 +33,19 @@ def make_document(tmp_path: Path, default_document_text: str) -> Callable[..., P
         return path
 
     return _factory
+
+
+@pytest.fixture
+def make_document(tmp_path: Path, default_document_text: str) -> Callable[..., Path]:
+    """Write the valid document with each (old, new) replacement applied once; return its path."""
+    return _edited_document_factory(tmp_path, default_document_text)
+
+
+@pytest.fixture
+def make_pulsed_document(tmp_path: Path) -> Callable[..., Path]:
+    """Write the pulsed document (`pulsed.md`: a pre-v2 row, a proving path, then every pulse kind) with each
+    (old, new) replacement applied once; return its path."""
+    return _edited_document_factory(tmp_path, (FIXTURES / "pulsed.md").read_text(encoding="utf-8"))
 
 
 @pytest.fixture

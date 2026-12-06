@@ -19,6 +19,21 @@ MANAGER, ENGINE, RESOURCE_ACCESS, CLIENT, UTILITY = "Manager", "Engine", "Resour
 LAYERS = (MANAGER, ENGINE, RESOURCE_ACCESS, CLIENT, UTILITY)
 
 
+BEHAVIOURS = "Behaviours"
+# The pulses in build order (numbered Utilities and Managers pulses sit at their layer's place), and what a row in
+# each touches apart from a pulse milestone: (the Layer, or "" for no service; whether exactly one is required).
+PULSES = ("Utilities", "Resources", "ResourceAccess", "Engines", "Managers", "Clients", BEHAVIOURS)
+PULSE_TOUCHES: Mapping[str, tuple[str, bool]] = {
+    "Utilities": (UTILITY, False),
+    "Resources": ("", False),
+    "ResourceAccess": (RESOURCE_ACCESS, True),
+    "Engines": (ENGINE, True),
+    "Managers": (MANAGER, True),
+    "Clients": (CLIENT, True),
+    BEHAVIOURS: ("", False),
+}
+
+
 class TypePair(StrEnum):
     """A contract operation's type pair. Always qualified in code: a bare `Plan` is the reconcile's Plan."""
 

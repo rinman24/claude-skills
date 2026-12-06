@@ -10,11 +10,13 @@ reopens WD14.
 from __future__ import annotations
 
 import heapq
+import re
 from dataclasses import dataclass
 
 from contracts import (
     ABSENT,
     ACTIVE,
+    BEHAVIOURS,
     DONE,
     QUEUED,
     REFUSES,
@@ -294,13 +296,27 @@ def _queue_step(map_name: str, row: IncrementRow) -> QueueStep:
 
 
 def _body(origin: str, row: IncrementRow) -> str:
-    """From row fields and the Origin only, never the revision (a retry that finishes a partial item must match)."""
+    """From row fields and the Origin only, never the revision (a retry that finishes a partial item must match).
+    A `Behaviours` row also states its deliverable, which no check can see (T2-D9 (7))."""
     fields = [
         ("Origin", origin),
         ("Increment", row.name),
         ("Kind", row.kind),
+        ("Deliverable", _deliverable(row)),
         ("Touches", ", ".join(row.touches)),
         ("Depends on", ", ".join(row.depends_on)),
         ("Decided by", ", ".join(row.decided_by)),
     ]
     return "".join(f"{name}: {value}\n" for name, value in fields if value)
+
+
+def _deliverable(row: IncrementRow) -> str:
+    """A `Behaviours` row's deliverable, or blank for any other row."""
+    vertical = re.fullmatch(r"vertical \((B[1-9]\d*)\)", row.kind)
+    if row.pulse != BEHAVIOURS or not vertical:
+        return ""
+    return (
+        f"a committed end-to-end test for {vertical.group(1)} that fires its trigger at its Client and checks the "
+        "observable outcome over the real services, with no test double for any service in the map; the PR adds "
+        "tests only and changes no service, and if the test can't pass without a service change, the map is revised"
+    )
