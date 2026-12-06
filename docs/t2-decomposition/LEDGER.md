@@ -109,7 +109,10 @@ End:
 2. Update [Rich's queue](#richs-queue), and record his rulings in
    [Decisions](#decisions).
 3. Append lessons to `LESSONS-LEARNED.md`.
-4. Write the next handoff from `HANDOFF-TEMPLATE.md` into `handoffs/` (local, HD1).
+4. Write the next handoff from `HANDOFF-TEMPLATE.md` into the main
+   checkout's `~/Code/claude-skills/docs/t2-decomposition/handoffs/` (local,
+   HD1), never a worktree's: removing the worktree deletes it. If the
+   isolation guard refuses the write, give Rich the `cp` command.
 5. Commit, push with
    `git -c credential.helper= -c credential.helper='!gh auth git-credential' push`,
    and open a PR. If main moved, merge `origin/main` into the branch; never
@@ -128,18 +131,18 @@ End:
   T2c-2's handoff can be written once T2a merges.
 - [x] Review and merge T2b-1's PR #41 (`feat/t2b-design-to-board-checks`). Merged 2026-12-06 (`4e078ea`).
 - [x] DESIGN-FORMAT question from T2b-1 (withdrawn rows and declaring). `/ask-juval` ruled; adopted as T2-D11.
-- [ ] Review and merge PR #42 (`docs/t2-d11-declaring-rows`: T2-D11 and T2-D12
-  wording). `origin/main` is merged in, with the ledger conflicts resolved.
-- [ ] Start T2b-2 from `T2b-2-pulse-checks.md` (in the `t2b` worktree's
-  `docs/t2-decomposition/handoffs/`), read with
-  `/Users/richinman/Code/claude-skills/docs/t2-decomposition/handoffs/T2b-2-addendum-T2-D12.md`
-  (check 9, 5(b), check 21, fixtures).
+- [x] Review and merge PR #42 (`docs/t2-d11-declaring-rows`: T2-D11 and T2-D12
+  wording). Merged 2026-12-06 (`b9433bb`).
+- [ ] Start T2b-2 from
+  `/Users/richinman/Code/claude-skills/docs/t2-decomposition/handoffs/T2b-2-pulse-checks.md`.
+  It points to `T2b-2-addendum-T2-D12.md` in the same folder (check 9, 5(b),
+  check 21, fixtures).
 - [x] `/ask-juval` on the five project-design items from T2a. Ruled as
   T2-D8 (2026-12-03) and written into DESIGN-FORMAT on T2a's branch.
 - [x] `/ask-eric` on the words T2-D8 brings into Wayfinder, then `/ask-juval`
   on Eric's blocking question. Ruled as T2-D9 (2026-12-04) and applied on
   T2a's branch.
-- [ ] Start T2-prep beside T2b-2, from its handoff (`/Users/richinman/Code/claude-skills/.claude/worktrees/t2b/docs/t2-decomposition/handoffs/T2-prep-sandbox-readiness.md`). It covers the next three items.
+- [ ] Start T2-prep beside T2b-2, from its handoff (`/Users/richinman/Code/claude-skills/docs/t2-decomposition/handoffs/T2-prep-sandbox-readiness.md`). It covers the next three items.
 - [ ] squadra: add Eric's note under Vertical in `~/Code/squadra/GLOSSARY.md`
   (T2-D9). It goes on squadra's ledger, and it doesn't block PR #40 or T2b.
 - [ ] Before the first squadra run in the sandbox (T2-D7):
