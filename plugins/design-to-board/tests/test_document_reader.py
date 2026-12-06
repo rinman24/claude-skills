@@ -84,3 +84,13 @@ def test_proving_path_naming_a_row_not_in_increments_fails(make_document, valida
     assert [(f.check, f.reason) for f in result.failures] == [
         ("grammar", "the proving path names I9, which isn't in Increments"),
     ]
+
+
+def test_proving_path_failure_is_collected_with_other_grammar_failures(make_document, validate) -> None:
+    result = validate(make_document(
+        *GRAMMAR["unknown layer"], ("- Proving path: invoicing, I1–I4", "- Proving path: invoicing, I1–I4, I9"),
+    ))
+
+    reasons = [f.reason for f in result.failures]
+    assert len(reasons) == 2
+    assert "the proving path names I9, which isn't in Increments" in reasons

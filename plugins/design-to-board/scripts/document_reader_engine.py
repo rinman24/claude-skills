@@ -128,9 +128,11 @@ class DocumentReaderEngine:
         behaviours = self._read_behaviours(sections.get("Destination", []), failures)
         services = self._read_services(sections.get("Services", []), failures)
         operations = self._read_contracts(sections.get("Contracts", []), failures)
+        before_increments = len(failures)
         increments = self._read_increments(sections.get("Increments", []), front_matter, failures)
+        increments_read = len(failures) == before_increments
         max_changed, proving_path = self._read_rules(sections.get("Rules and planning assumptions", []), failures)
-        if not failures:
+        if increments_read:  # a malformed Increments row would make a named ID look missing
             ids = {row.id for row in increments}
             for row_id in proving_path:
                 if row_id not in ids:

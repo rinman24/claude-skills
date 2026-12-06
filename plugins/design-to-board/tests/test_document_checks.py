@@ -40,6 +40,10 @@ FAILING = {
     "check 7, duplicate ID": ((I4_ROW, "| I3 | Raise on delivery"), (PROVING_PATH, "- Proving path: invoicing, I1–I3")),
     "check 7, missing row": ((I4_ROW, "| I5 | Raise on delivery"), (PROVING_PATH, "- Proving path: invoicing, I1–I3, I5")),
     "check 8": ((I3_TOUCHES, "| MobileClient, PortalClient |"),),
+    "check 8, withdrawn row": ((
+        "| I2 | Raise on order: an order raises an invoice | vertical (B1) | | InvoiceManager, OrderAccess |",
+        "| I2 | Raise on order: an order raises an invoice | vertical (B1) | | InvoiceManager, LedgerAccess |",
+    ),),
     "check 10": ((I3_TOUCHES, "| OrderAccess, PortalClient |"),),
     "check 11": (("at most 2 changed services", "at most 1 changed services"),),
     "check 12": (("| vertical (B2) |", "| foundation → I4 |"),),
@@ -175,7 +179,7 @@ def _operations(count: int) -> str:
 
 @pytest.mark.parametrize(("extra", "expected"), [
     (9, []),
-    (10, ["contract `InvoiceStore` has 12 operations (12 or more)"]),
+    (10, ["contract `InvoiceStore` has 12 operations (12–19)"]),
     (18, ["contract `InvoiceStore` has 20 operations (20 or more)"]),
 ])
 def test_operation_count_warns_at_12_and_again_at_20(extra, expected, make_document, validate) -> None:

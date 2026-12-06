@@ -81,7 +81,7 @@ class DocumentChecksEngine:
         reach = _reachability(rows)
         failures: list[Failure] = []
         failures += self._check_7(document.increments)
-        failures += self._check_8(document, live)
+        failures += self._check_8(document)
         failures += self._check_9(document, rows, live, reach)
         failures += self._check_10(live, reach)
         failures += self._check_11(document, live)
@@ -107,7 +107,8 @@ class DocumentChecksEngine:
             by_contract[(operation.service, operation.contract)] += 1
         for (service, contract), count in by_contract.items():
             if count >= OPERATIONS_WARN_AT:
-                level = "20 or more" if count >= OPERATIONS_WARN_AGAIN_AT else f"{OPERATIONS_WARN_AT} or more"
+                level = (f"{OPERATIONS_WARN_AGAIN_AT} or more" if count >= OPERATIONS_WARN_AGAIN_AT
+                         else f"{OPERATIONS_WARN_AT}–{OPERATIONS_WARN_AGAIN_AT - 1}")
                 reason = (f"contract `{contract}` has {count} operations ({level}); "
                           f"the guideline is {OPERATIONS_GUIDELINE} per contract")
                 lines.append(Failure(f"{WARNING} (operation count)", service, reason, WARNING_FIX).line())
@@ -230,11 +231,12 @@ class DocumentChecksEngine:
                     failures.append(_failure(7, row.id, f"Depends on names {target}, which isn't in the table"))
         return failures
 
-    def _check_8(self, document: DesignDocument, live: list[IncrementRow]) -> list[Failure]:
+    def _check_8(self, document: DesignDocument) -> list[Failure]:
+        """Withdrawn rows too: a service in any `Touches` has a declaring row (T2-D11 (1))."""
         declared = {service.name for service in document.services}
         return [
             _failure(8, row.id, f"Touches names `{name}`, which Services doesn't declare")
-            for row in live
+            for row in document.increments
             for name in row.touches
             if name not in declared
         ]
