@@ -140,3 +140,31 @@ design-to-board (`docs/design-to-board/LESSONS-LEARNED.md`) still apply.
   ruling, grep the checks engine for every check that filters to `live`.
 - **The job's `tmp/` dies with the job.** Save a board context bundle in the
   worktree's local `handoffs/`, beside the handoff that cites it.
+
+## 2026-12-06 · T2-prep
+
+- **Check the next free ID in the other repo's open PRs too.** squadra PR
+  #81 took note N44 while squadra PR #80 already held N44 and N45. The
+  T2-D2 lesson covers this ledger only. Before writing a note or row into
+  another repo's ledger, grep that repo's `origin/main` and every open PR.
+- **Two PRs that append to a ledger's tail always conflict.** Merge the
+  larger one first, then rebase the small one: keep `main`'s ledger and
+  re-apply the small change. Run `git merge-tree --write-tree origin/main
+  HEAD` to see a conflict before GitHub does.
+- **`gh pr view` can show the old head just after a push.** Check
+  `git ls-remote origin <branch>` before reporting a push failed.
+- **`squadra init --check` isn't read-only.** It writes `runner-skill.md`
+  and `cleanup-skill.md` when they're missing. Run it on a clean tree and
+  delete what it wrote, unless the target repo wants them.
+- **Check a credential spec against every use the credential has, not only
+  the session's.** The handoff sized the token for opening a PR. squadra's
+  board writes at r5 also need it, and T2-D7 had been written for those.
+  When a handoff and a ledger decision disagree, the ledger governs.
+- **A fine-grained token can't reach a user-owned repo through
+  collaboration.** Its resource owner list holds only the token's own
+  account (and its orgs). Look at that list before setting permissions: it
+  settles reach in one step.
+- **Ask the advisors before an outward act that's hard to rename.** Eric's
+  name check came before the account existed, so renaming cost nothing.
+  The same holds for the credential: three `/ask-juval` rounds changed the
+  design before any token was made.
