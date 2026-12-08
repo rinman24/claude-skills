@@ -191,3 +191,16 @@ design-to-board (`docs/design-to-board/LESSONS-LEARNED.md`) still apply.
   compound command that writes outside its worktree.** Hand squadra git
   reads to a subagent, and write files outside the worktree with the Write
   tool.
+
+## 2026-12-07 · T2-auth-record
+
+- **The `ask-*` skills can't be started by the session**
+  (`disable-model-invocation`). Give Rich the exact `/ask-…` line to
+  paste. A line sent while a turn runs arrives as text, not as a command:
+  ask Rich to send it again after the turn ends.
+- **Run the advisors before drafting the records.** Both answers changed
+  the text: Juval found three writers of `Escalated`, and Eric replaced
+  "authoring account". Records drafted first would have been rewritten.
+- **A term fixed for one kind of thing breaks when a second kind arrives.**
+  "Authoring account" fit a machine user only. Name the role, and record
+  the kind (App, machine user, own account) beside it.
