@@ -168,3 +168,26 @@ design-to-board (`docs/design-to-board/LESSONS-LEARNED.md`) still apply.
   name check came before the account existed, so renaming cost nothing.
   The same holds for the credential: three `/ask-juval` rounds changed the
   design before any token was made.
+
+## 2026-12-07 · T2-auth
+
+- **Read the vendor's docs before a probe that needs Rich's time.** The
+  REST docs said an App can't reach a user-owned board, before Rich
+  registered the App. The probe still had value (it showed that GraphQL
+  agrees and how GitHub maps the permission), but ask Rich whether he still
+  wants a probe when the docs already settle the question.
+- **A permission label on GitHub's form isn't its scope.** "Projects" on
+  the App form became `organization_projects`, and the installation on a
+  user account dropped it. Print the installation's permissions, not the
+  App's.
+- **Explain why before asking for a ruling.** Rich asked why the authoring
+  account exists at all. One plain answer (you can't approve your own PR,
+  and don't give the robot your full key) came before the A/B/C choice
+  could be made.
+- **Two advisor rounds plus verbatim relays cost ~25K tokens.** Plan the
+  recording as its own unit when a session has both rulings to get and
+  records to write.
+- **A worktree-isolated session can't run `git -C` on another repo, or a
+  compound command that writes outside its worktree.** Hand squadra git
+  reads to a subagent, and write files outside the worktree with the Write
+  tool.
