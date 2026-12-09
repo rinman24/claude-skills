@@ -250,3 +250,16 @@ design-to-board (`docs/design-to-board/LESSONS-LEARNED.md`) still apply.
   file written with Write, then `bash <file>`, passed.
 - **Check a branch is merged before you delete it.** A merged PR for the
   head and `compare main...branch` `ahead_by` 0, both, in the same script.
+
+## 2026-12-09 · T2b-2-merge
+
+- **A ruling's stated reason can be wrong while its outcome is right.**
+  Check 21's skip was right, but "Calls lists it only if delivered" holds
+  only for the stranded service's own calls, not calls into it. Ask the
+  advisor about the reason, not only the choice.
+- **A new decision reaches older checks.** T2-D16 made a stranded callee a
+  warning; the review then found check 28 still failed a cycle through a
+  stranded Manager. After a decision, grep every check that reads the same
+  field (`introduced_in`).
+- **Check `headRefOid` before you trust `mergeable`.** Right after a push,
+  `gh pr view` can report the state of the previous head.
