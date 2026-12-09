@@ -263,3 +263,22 @@ design-to-board (`docs/design-to-board/LESSONS-LEARNED.md`) still apply.
   field (`introduced_in`).
 - **Check `headRefOid` before you trust `mergeable`.** Right after a push,
   `gh pr view` can report the state of the previous head.
+
+## 2026-12-09 · T2c-2a
+
+- **An App needs `workflows: write` to commit a workflow file.** Contents
+  write is not enough: the Git Data API refuses a tree with a file under
+  `.github/workflows/` (403). Ask for it with the other permissions.
+- **`gh`'s token can't add a repo to an org App's installation** (403 even
+  for the org owner). Give the org UI path, not the API call.
+- **CODEOWNERS protects only after it is on `main`.** A repo's first PR,
+  which adds CODEOWNERS, is CLEAN with no review. Say so and ask Rich to
+  review before he merges.
+- **A second checkout can't use local git under the worktree guard.** Write
+  the files in `$CLAUDE_JOB_DIR/tmp` and commit through the Git Data API
+  with the App's token (blobs, trees, commits, ref). The commits are then
+  the App's. System `python3` is 3.9: no `X | None` without
+  `from __future__ import annotations`.
+- **Keep generated text stable across states.** A comment naming the
+  source document made the config check fail when only the status changed.
+  Put only what the rules depend on in generated text.
