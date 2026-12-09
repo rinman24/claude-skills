@@ -557,12 +557,15 @@ class _PulseChecks:
         missing = [row.id for row in rows if row is not milestone and row.id not in milestone.same_map_depends_on]
         if missing:
             failures.append(_failure(27, milestone.id, f"is {pulse}'s pulse milestone but doesn't depend on {', '.join(missing)}"))
+        if following is None:
+            if milestone.kind:  # the last layer pulse with no Behaviours rows: blank, and no layer milestone carries a behaviour
+                failures.append(_failure(27, milestone.id, f"has Kind `{milestone.kind}`; it must be blank, since no pulse follows"))
+            return failures
         foundation = FOUNDATION.fullmatch(milestone.kind)
         named = set(foundation.group(1).split(", ")) if foundation else set()
-        expected = {row.id for row in self.groups[following] if not _is_milestone(row)} if following else set()
+        expected = {row.id for row in self.groups[following] if not _is_milestone(row)}
         if named & self.grouped_ids != expected:
-            wants = (f"every increment of {following} ({', '.join(sorted(expected, key=_row_number))})" if following
-                     else "nothing, since no pulse follows")
+            wants = f"every increment of {following} ({', '.join(sorted(expected, key=_row_number))})"
             failures.append(_failure(27, milestone.id, f"has Kind `{milestone.kind}`; it must name {wants}"))
         return failures
 
@@ -600,19 +603,18 @@ class _PulseChecks:
         return False
 
     def _same_layer_cycles(self) -> list[Failure]:
-        """A cycle among new Utilities' or new Managers' same-layer calls has no pulse order; one failure per cycle."""
+        """A cycle among new Utilities' or new Managers' same-layer calls has no pulse order. New means introduced by a
+        pulsed row: a stranded service, or one a proving-path or pre-v2 row introduces, is in no pulse, so a cycle
+        through it orders nothing (T2-D16). One failure per strongly connected group, naming all its services."""
         new = {name: service for name, service in self.services.items()
-               if service.introduced_in is not None and service.layer in NUMBERED_LAYERS.values()}
+               if service.introduced_in in self.grouped_ids and service.layer in NUMBERED_LAYERS.values()}
         edges = {name: [call.callee for call in service.calls or ()
                         if call.callee in new and new[call.callee].layer == service.layer]
                  for name, service in new.items()}
-        failures: list[Failure] = []
-        done: set[str] = set()
-        for start in new:
-            cycle = _cycle_from(start, edges, done)
-            if cycle:
-                failures.append(_failure(28, cycle[0], f"new same-layer calls form a cycle ({' → '.join(cycle)}), so no pulse order exists"))
-        return failures
+        return [
+            _failure(28, group[0], f"new same-layer calls form a cycle among {', '.join(group)}, so no pulse order exists")
+            for group in cyclic_groups(edges)
+        ]
 
     def _check_29(self) -> list[Failure]:
         behaviours_rows = {
@@ -654,30 +656,41 @@ def _row_number(row: str) -> int:
     return int(row[1:]) if re.fullmatch(r"I\d+", row) else 0
 
 
-def _cycle_from(start: str, edges: dict[str, list[str]], done: set[str]) -> list[str] | None:
-    """The first cycle reachable from `start` that no earlier start found, as names ending where it began."""
-    path: list[str] = []
-    on_path: set[str] = set()
+def cyclic_groups(edges: dict[str, list[str]]) -> list[list[str]]:
+    """Every strongly connected group that holds a cycle (two or more names, or one that calls itself), by Tarjan.
+    Names keep `edges`' order inside a group, and groups are ordered by their first name."""
+    order = {name: position for position, name in enumerate(edges)}
+    index: dict[str, int] = {}
+    low: dict[str, int] = {}
+    stack: list[str] = []
+    on_stack: set[str] = set()
+    groups: list[list[str]] = []
 
-    def visit(name: str) -> list[str] | None:
-        if name in on_path:
-            return path[path.index(name):] + [name]
-        if name in done:
-            return None
-        path.append(name)
-        on_path.add(name)
+    def visit(name: str) -> None:
+        index[name] = low[name] = len(index)
+        stack.append(name)
+        on_stack.add(name)
         for callee in edges[name]:
-            found = visit(callee)
-            if found:
-                return found
-        path.pop()
-        on_path.discard(name)
-        done.add(name)
-        return None
+            if callee not in index:
+                visit(callee)
+                low[name] = min(low[name], low[callee])
+            elif callee in on_stack:
+                low[name] = min(low[name], index[callee])
+        if low[name] == index[name]:
+            group: list[str] = []
+            while True:
+                member = stack.pop()
+                on_stack.discard(member)
+                group.append(member)
+                if member == name:
+                    break
+            if len(group) > 1 or name in edges[name]:
+                groups.append(sorted(group, key=order.__getitem__))
 
-    found = visit(start)
-    done.update(path)
-    return found
+    for name in edges:
+        if name not in index:
+            visit(name)
+    return sorted(groups, key=lambda group: order[group[0]])
 
 
 def _reachability(rows: dict[str, IncrementRow]) -> dict[str, set[str]]:

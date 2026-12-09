@@ -1,7 +1,7 @@
 """Checks 5 and 24–29 on the pulsed fixture, check 9 and 21 on stranded services (T2-D12), and a Behaviours body."""
 
 from contracts import ValidationResult
-from document_checks_engine import execution_complexity
+from document_checks_engine import cyclic_groups, execution_complexity
 from reconcile_engine import ReconcileEngine
 
 import pytest
@@ -85,6 +85,9 @@ FAILING = {
     "check 27, milestone misses a row": (("| I9, I10 | 11 |", "| I9 | 11 |"),),
     "check 27, milestone Kind misses the next pulse": (("| foundation → I9, I10 |", "| foundation → I9 |"),),
     "check 27, last milestone Kind blank": (("| foundation → I14 | Clients |", "| | Clients |"),),
+    "check 27, last milestone Kind not blank without Behaviours rows": (
+        (I14_ROW + "\n", ""), ("| foundation → I14 | Clients |", "| vertical (B2) | Clients |"),
+    ),
     "check 27, Behaviours row not vertical": (("| vertical (B2) | Behaviours |", "| | Behaviours |"),),
     "check 27, depends past the previous milestone": (("| PortalClient | I11 | 12 |", "| PortalClient | I11, I9 | 12 |"),),
     "check 28, unjustified number": (("| where audit lines go | I5 | Clock |", "| where audit lines go | I5 | none |"),),
@@ -118,6 +121,36 @@ def test_checks_that_fail_together(case: str, make_pulsed_document, validate) ->
     result = validate(make_pulsed_document(*edits))
 
     assert _checks(result) == expected, _lines(result)
+
+
+def test_last_milestone_with_no_behaviours_rows_is_blank(make_pulsed_document, validate) -> None:
+    """Check 27: the last layer pulse's milestone names the Behaviours rows, and is blank only if there are none."""
+    result = validate(make_pulsed_document((I14_ROW + "\n", ""), ("| foundation → I14 | Clients |", "| | Clients |")))
+
+    assert result.valid, _lines(result)
+
+
+def test_cycle_through_a_stranded_manager_is_not_check_28(make_pulsed_document, validate) -> None:
+    """A stranded Manager is in no pulse, so a cycle through it orders nothing; the call warns instead (T2-D16)."""
+    result = validate(make_pulsed_document(
+        *_stranded("DunningManager", "Manager", "| DunningManager | Dunning | dun | DunCommand | DunResult | Command→Result |",
+                   "InvoiceManager (queued)"),
+        ("| InvoiceAccess, PricingEngine, AuditLog |", "| InvoiceAccess, PricingEngine, AuditLog, DunningManager (queued) |"),
+    ))
+
+    assert result.valid, _lines(result)
+    assert [line.split(" · ")[:2] for line in result.warnings] == [["warning (stranded callee)", "InvoiceManager"]]
+
+
+@pytest.mark.parametrize(("edges", "expected"), [
+    ({"A": ["B"], "B": ["A", "C"], "C": ["B"]}, [["A", "B", "C"]]),
+    ({"A": ["B"], "B": ["A"], "C": ["D"], "D": ["C"]}, [["A", "B"], ["C", "D"]]),
+    ({"A": ["A"], "B": ["A"]}, [["A"]]),
+    ({"A": ["B"], "B": []}, []),
+])
+def test_check_28_reports_every_cyclic_group(edges, expected) -> None:
+    """Every service in a cycle is named, so one Publish shows them all."""
+    assert cyclic_groups(edges) == expected
 
 
 def test_rows_before_v2_from_skip_the_pulse_checks(make_pulsed_document, validate) -> None:
