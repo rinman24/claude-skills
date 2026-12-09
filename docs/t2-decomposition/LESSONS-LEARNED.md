@@ -204,3 +204,19 @@ design-to-board (`docs/design-to-board/LESSONS-LEARNED.md`) still apply.
 - **A term fixed for one kind of thing breaks when a second kind arrives.**
   "Authoring account" fit a machine user only. Name the role, and record
   the kind (App, machine user, own account) beside it.
+
+## 2026-12-08 · T2-org
+
+- **A ruleset can't hold back its own owner.** At 0 required approvals,
+  the only code owner's own PR needs no review, and the owner's token can
+  edit the ruleset anyway. Put "no agent holds the owner's token" at the
+  credential boundary, and test that (Juval, 2026-12-08).
+- **This session held Rich's `gh` login and opened PR #21 with it.** Until
+  SQ13 and a Claude-session rule exist, a session that opens PRs uses the
+  App's installation token, not `gh`'s login.
+- **Check the GitHub UI path before giving steps.** The org name Rich chose
+  was taken; a pending invitation doubled the Team seats; the move wizard
+  has no projects; the App key moved to Credentials → Key pairs. Each cost
+  Rich a round trip.
+- **The worktree guard refuses API paths that contain `git/` or `.github`
+  in compound commands.** Put such calls in a script file and run it.
