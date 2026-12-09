@@ -1,6 +1,8 @@
-"""DESIGN-FORMAT's checks 6–23 on a read document, and its warnings. Pure; every failure is collected (DB-D6).
+"""DESIGN-FORMAT's checks 5–29 on a read document, and its warnings. Pure; every failure is collected (DB-D6).
 
-Checks 7–14 judge live rows, except where a check is about withdrawn rows.
+Checks 5 and 7–14 judge live rows, except where a check is about withdrawn rows.
+The pulse checks 24–29 judge live pulsed rows: not on the proving path and not
+published before `v2-from`; those rows are skipped as `Depends on` targets too.
 Same-map `Depends on` edges only: a `<map>:<ID>` predecessor is a board check.
 "Depends on" is the transitive relation: a row depends on every row it can
 reach through `Depends on` edges, which is check 9's and check 21's path.
@@ -13,10 +15,13 @@ import re
 from collections import defaultdict
 
 from contracts import (
+    BEHAVIOURS,
     CLIENT,
     ENGINE,
     FORMAT,
     MANAGER,
+    PULSE_TOUCHES,
+    PULSES,
     RESOURCE_ACCESS,
     TYPE_PAIRS_BY_LAYER,
     UTILITY,
@@ -43,6 +48,13 @@ CRUD_VERBS = frozenset({"create", "read", "update", "delete", "insert", "upsert"
 # The leading word: an all-caps run before a capitalised word, `_`, a digit or the end (`GETInvoice`, `UPDATE_ORDER`),
 # else a letter and its lower-case run (`createInvoice`, `Create`).
 FIRST_WORD = re.compile(r"[A-Z]+(?=[A-Z][a-z]|_|\d|$)|[A-Za-z][a-z]*")
+
+EXECUTION_COMPLEXITY_LIMIT = 12
+MANAGER_LIMIT = 3
+SPLIT = "split the map per subsystem"
+# A `Pulse` value: a layer pulse, numbered from 2 only on Utilities and Managers, or Behaviours (check 24).
+PULSE = re.compile(r"(Utilities|Managers)(?: ([2-9]|[1-9]\d+))?|Resources|ResourceAccess|Engines|Clients|Behaviours")
+NUMBERED_LAYERS = {"Utilities": UTILITY, "Managers": MANAGER}
 
 # The callee Layers each caller Layer may call directly (check 20); a queued call is Manager→Manager only.
 CALLABLE = {
@@ -75,11 +87,13 @@ class DocumentChecksEngine:
         return failures
 
     def check_document(self, document: DesignDocument) -> list[Failure]:
-        """Checks 7–23, in check order, rows in table order."""
+        """Checks 5 and 7–29, in check order, rows in table order."""
         rows = {row.id: row for row in document.increments}
         live = [row for row in document.increments if row.live]
         reach = _reachability(rows)
+        services = {service.name: service for service in document.services}
         failures: list[Failure] = []
+        failures += self._check_5(live, services)
         failures += self._check_7(document.increments)
         failures += self._check_8(document)
         failures += self._check_9(document, rows, live, reach)
@@ -89,18 +103,41 @@ class DocumentChecksEngine:
         failures += self._check_13(rows, live)
         failures += self._check_14(rows, live)
         failures += self._check_15(document, rows)
-        services = {service.name: service for service in document.services}
         failures += self._check_16(document, services)
         failures += self._check_17(document)
         failures += self._check_18_19(document)
         failures += self._check_20(document, services)
-        failures += self._check_21(document, services, live, reach)
+        failures += self._check_21(document, services, rows, live, reach)
         failures += self._check_22(document)
         failures += self._check_23(document, services)
+        failures += _PulseChecks(document, services, live).failures()
+        return failures
+
+    def _check_5(self, live: list[IncrementRow], services: dict[str, Service]) -> list[Failure]:
+        """(a) Execution complexity over live rows, proving path and pre-v2 rows included; (b) Managers from live
+        rows' `Touches` only: a Manager only a withdrawn row touches doesn't count (T2-D11 (2), T2-D12 (5))."""
+        failures: list[Failure] = []
+        complexity = execution_complexity(live)
+        if complexity > EXECUTION_COMPLEXITY_LIMIT:
+            failures.append(_failure(
+                5, "Increments",
+                f"the live rows' execution complexity is {complexity}; the limit is {EXECUTION_COMPLEXITY_LIMIT}: {SPLIT}",
+                "execution complexity",
+            ))
+        managers = sorted({
+            name for row in live for name in row.touches if name in services and services[name].layer == MANAGER
+        })
+        if len(managers) > MANAGER_LIMIT:
+            failures.append(_failure(
+                5, "Increments",
+                f"the live rows touch {len(managers)} Managers ({', '.join(managers)}); the limit is {MANAGER_LIMIT}: {SPLIT}",
+                "Managers",
+            ))
         return failures
 
     def warnings(self, document: DesignDocument) -> list[str]:
-        """Operation count per contract, CRUD verbs, and the all-Query→Result Manager; report lines, in that order."""
+        """Operation count per contract, CRUD verbs, the all-Query→Result Manager and stranded callees (T2-D16); report
+        lines, in that order."""
         lines: list[str] = []
         by_contract: dict[tuple[str, str], int] = defaultdict(int)
         for operation in document.operations:
@@ -123,6 +160,28 @@ class DocumentChecksEngine:
                 reason = (f"every operation is {TypePair.QUERY_TO_RESULT}: a Manager with no state change to sequence "
                           "is probably expendable, a pass-through to its ResourceAccess")
                 lines.append(Failure(f"{WARNING} (expendable Manager)", service.name, reason, WARNING_FIX).line())
+        lines += self._stranded_callees(document)
+        return lines
+
+    def _stranded_callees(self, document: DesignDocument) -> list[str]:
+        """T2-D16: once per (caller, stranded callee) pair, when a live row touches the caller. The call holds only if
+        the withdrawn introducer was delivered, which the document doesn't record (T2-D12 (7))."""
+        rows = {row.id: row for row in document.increments}
+        services = {service.name: service for service in document.services}
+        lines: list[str] = []
+        for caller in document.services:
+            touching = [row.id for row in document.increments if row.live and caller.name in row.touches]
+            if not touching:
+                continue
+            for call in caller.calls or ():
+                callee = services.get(call.callee)
+                introducer = callee.introduced_in if callee else None
+                if introducer is None or introducer not in rows or rows[introducer].live:
+                    continue
+                reason = (f"calls `{call.callee}`, whose introducer {introducer} is withdrawn; live "
+                          f"{', '.join(touching)} touch{'es' if len(touching) == 1 else ''} `{caller.name}`, "
+                          f"so this holds only if {introducer} was delivered")
+                lines.append(Failure(f"{WARNING} (stranded callee)", caller.name, reason, WARNING_FIX).line())
         return lines
 
     def _check_16(self, document: DesignDocument, services: dict[str, Service]) -> list[Failure]:
@@ -162,13 +221,16 @@ class DocumentChecksEngine:
                     failures.append(_failure(20, service.name, f"calls `{call.callee}`: {reason}", "composition rules"))
         return failures
 
-    def _check_21(self, document: DesignDocument, services, live, reach) -> list[Failure]:
+    def _check_21(self, document: DesignDocument, services, rows, live, reach) -> list[Failure]:
+        """A stranded callee (its introducer withdrawn) asks for nothing (T2-D16): the dependency is either met by
+        delivered history or impossible to meet, and the document can't tell which (T2-D12 (7)). A dependency on the
+        withdrawn introducer would trip check 14. `warnings` reports the call instead when live work rests on it."""
         failures: list[Failure] = []
         for caller in document.services:
             for call in caller.calls or ():
                 callee = services.get(call.callee)
                 introducer = callee.introduced_in if callee else None
-                if introducer is None:
+                if introducer is None or (introducer in rows and not rows[introducer].live):
                     continue
                 for row in live:
                     if caller.name in row.touches and row.id != introducer and introducer not in reach[row.id]:
@@ -248,11 +310,21 @@ class DocumentChecksEngine:
             if introducer is None:
                 continue
             row = rows.get(introducer)
-            if row is None or not row.live or service.name not in row.touches:
+            if row is None or service.name not in row.touches:
                 failures.append(_failure(
                     9, introducer,
-                    f"`{service.name}` is Introduced in {introducer}, which isn't a live row touching it",
+                    f"`{service.name}` is Introduced in {introducer}, which isn't a row listing it in Touches",
                 ))
+                continue
+            if not row.live:
+                failures += [
+                    _failure(
+                        9, other.id,
+                        f"touches `{service.name}`, which is stranded: its introducer {introducer} is withdrawn",
+                    )
+                    for other in live
+                    if service.name in other.touches
+                ]
                 continue
             for other in live:
                 if other.id != introducer and service.name in other.touches and introducer not in reach[other.id]:
@@ -351,6 +423,274 @@ def _composition_breach(caller: str, callee: str, call: Call) -> str | None:
     if caller == callee:
         return f"no {caller}→{callee} call"
     return f"{caller}→{callee} is a call up or sideways"
+
+
+def execution_complexity(live: list[IncrementRow]) -> int:
+    """E − N + 2 over the live rows and their `Depends on` edges, with a virtual start feeding every row with no
+    predecessor and a virtual end fed by every row with no successor (DESIGN-FORMAT, Pulses)."""
+    if not live:
+        return 0
+    ids = {row.id for row in live}
+    edges = {(row.id, target) for row in live for target in row.same_map_depends_on if target in ids}
+    sources = sum(1 for row in live if not any(edge[0] == row.id for edge in edges))
+    sinks = sum(1 for row in live if not any(edge[1] == row.id for edge in edges))
+    return len(edges) + sources + sinks - (len(live) + 2) + 2
+
+
+class _PulseChecks:
+    """Checks 24–29 on one document: live pulsed rows, grouped by valid `Pulse`, in build order."""
+
+    def __init__(self, document: DesignDocument, services: dict[str, Service], live: list[IncrementRow]) -> None:
+        v2_from = document.front_matter.v2_from
+        self.document = document
+        self.services = services
+        self.proving = set(document.proving_path)
+        self.live = live
+        self.pulsed = [
+            row for row in live
+            if row.id not in self.proving and (v2_from is None or row.published_in >= v2_from)
+        ]
+        groups: dict[str, list[IncrementRow]] = defaultdict(list)
+        for row in self.pulsed:
+            if PULSE.fullmatch(row.pulse):
+                groups[row.pulse].append(row)
+        self.groups = dict(groups)
+        self.order = sorted(self.groups, key=_pulse_key)
+        # Rows with a valid Pulse; check 24 reports the rest, and check 27 skips them as Kind entries and targets.
+        self.grouped_ids = {row.id for rows in self.groups.values() for row in rows}
+
+    def failures(self) -> list[Failure]:
+        return (self._check_24() + self._check_25() + self._check_26() + self._check_27() + self._check_28()
+                + self._check_29())
+
+    def _milestones(self, pulse: str) -> list[IncrementRow]:
+        return [row for row in self.groups[pulse] if _is_milestone(row)]
+
+    def _check_24(self) -> list[Failure]:
+        failures = [
+            _failure(24, row.id, f"Pulse `{row.pulse}` isn't one DESIGN-FORMAT lists (a number only on Utilities or "
+                                 "Managers, never 1)" if row.pulse else "has a blank Pulse")
+            for row in self.pulsed
+            if not PULSE.fullmatch(row.pulse)
+        ]
+        failures += [
+            _failure(24, row.id, f"is on the proving path but has Pulse `{row.pulse}`; a proving-path row's is blank")
+            for row in self.document.increments
+            if row.id in self.proving and row.pulse
+        ]
+        return sorted(failures, key=lambda failure: _row_number(failure.row))
+
+    def _check_25(self) -> list[Failure]:
+        failures: list[Failure] = []
+        for row in self.pulsed:
+            if row.pulse not in self.groups or _is_milestone(row):
+                continue
+            layers = [self.services[name].layer if name in self.services else "" for name in row.touches]
+            if not all(layers):
+                continue  # checks 8 and 17
+            layer, needs_one = PULSE_TOUCHES[_pulse_base(row.pulse)]
+            allowed = len(layers) <= 1 and all(found == layer for found in layers) and (bool(layers) or not needs_one)
+            if not allowed:
+                wants = f"one {layer}" if needs_one else (f"at most one {layer}" if layer else "no service")
+                touched = ", ".join(row.touches)
+                failures.append(_failure(25, row.id, f"is in pulse {row.pulse}, whose rows touch {wants}, but touches {touched or 'nothing'}"))
+        return failures
+
+    def _check_26(self) -> list[Failure]:
+        failures: list[Failure] = []
+        for row in self.pulsed:
+            if row.pulse not in self.groups or _is_milestone(row):
+                continue
+            same = {other.id for other in self.groups[row.pulse]}
+            failures += [
+                _failure(26, row.id, f"depends on {target}, which is in its own pulse {row.pulse}")
+                for target in row.same_map_depends_on
+                if target in same
+            ]
+        return failures
+
+    def _check_27(self) -> list[Failure]:
+        failures: list[Failure] = []
+        for index, pulse in enumerate(self.order):
+            rows = self.groups[pulse]
+            if pulse == BEHAVIOURS:
+                failures += self._behaviours_rows(rows)
+            else:
+                following = self.order[index + 1] if index + 1 < len(self.order) else None
+                failures += self._layer_milestone(pulse, rows, following)
+            previous = self._milestones(self.order[index - 1]) if index else []
+            if index and len(previous) != 1:
+                continue  # the previous pulse's milestone count is already reported
+            allowed = {previous[0].id} if previous else set()
+            own = {row.id for row in rows}  # check 26's
+            for row in rows:
+                extra = [
+                    target for target in row.same_map_depends_on
+                    if target in self.grouped_ids and target not in allowed and target not in own
+                ]
+                if extra:
+                    wants = f"{previous[0].id}, the previous pulse's milestone" if previous else "proving-path rows"
+                    failures.append(_failure(
+                        27, row.id, f"is in pulse {pulse} and depends on {', '.join(extra)}; it may depend only on {wants}",
+                    ))
+        return failures
+
+    def _behaviours_rows(self, rows: list[IncrementRow]) -> list[Failure]:
+        failures: list[Failure] = []
+        for row in rows:
+            if row.name.startswith(f"{BEHAVIOURS} complete:"):
+                failures.append(_failure(27, row.id, "is named as a pulse milestone, but the Behaviours pulse has none"))
+            elif not VERTICAL.fullmatch(row.kind):
+                failures.append(_failure(27, row.id, f"is a Behaviours row with Kind `{row.kind}`; it must be `vertical (B<n>)`"))
+        return failures
+
+    def _layer_milestone(self, pulse: str, rows: list[IncrementRow], following: str | None) -> list[Failure]:
+        milestones = [row for row in rows if _is_milestone(row)]
+        if len(milestones) != 1:
+            named = ", ".join(row.id for row in milestones) or "none"
+            return [_failure(27, pulse, f"has {len(milestones)} pulse milestones ({named}); a layer pulse has "
+                                        f"exactly one, named `{pulse} complete: …`")]
+        milestone = milestones[0]
+        failures: list[Failure] = []
+        if milestone.touches:
+            failures.append(_failure(27, milestone.id, f"is a pulse milestone but touches {', '.join(milestone.touches)}"))
+        missing = [row.id for row in rows if row is not milestone and row.id not in milestone.same_map_depends_on]
+        if missing:
+            failures.append(_failure(27, milestone.id, f"is {pulse}'s pulse milestone but doesn't depend on {', '.join(missing)}"))
+        if following is None:
+            if milestone.kind:  # the last layer pulse with no Behaviours rows: blank, and no layer milestone carries a behaviour
+                failures.append(_failure(27, milestone.id, f"has Kind `{milestone.kind}`; it must be blank, since no pulse follows"))
+            return failures
+        foundation = FOUNDATION.fullmatch(milestone.kind)
+        named = set(foundation.group(1).split(", ")) if foundation else set()
+        expected = {row.id for row in self.groups[following] if not _is_milestone(row)}
+        if named & self.grouped_ids != expected:
+            wants = f"every increment of {following} ({', '.join(sorted(expected, key=_row_number))})"
+            failures.append(_failure(27, milestone.id, f"has Kind `{milestone.kind}`; it must name {wants}"))
+        return failures
+
+    def _check_28(self) -> list[Failure]:
+        failures: list[Failure] = []
+        for base, layer in NUMBERED_LAYERS.items():
+            numbers = {_pulse_key(pulse)[1] for pulse in self.order if _pulse_base(pulse) == base}
+            failures += [
+                _failure(28, _pulse_name(base, number), f"is skipped; {base} pulses are numbered in turn")
+                for number in range(1, max(numbers, default=0) + 1)
+                if number not in numbers
+            ]
+            for pulse in self.order:
+                number = _pulse_key(pulse)[1]
+                if _pulse_base(pulse) != base or number == 1:
+                    continue
+                earlier = _pulse_name(base, number - 1)
+                failures += [
+                    _failure(28, row.id, f"is in {pulse} but touches no {layer} that calls a {layer} new in {earlier}")
+                    for row in self.groups[pulse]
+                    if not _is_milestone(row) and not self._justified(row, layer, earlier)
+                ]
+        return failures + self._same_layer_cycles()
+
+    def _justified(self, row: IncrementRow, layer: str, earlier: str) -> bool:
+        introducers = {other.id for other in self.groups.get(earlier, ())}
+        for name in row.touches:
+            service = self.services.get(name)
+            if service is None or service.layer != layer:
+                continue
+            for call in service.calls or ():
+                callee = self.services.get(call.callee)
+                if callee is not None and callee.layer == layer and callee.introduced_in in introducers:
+                    return True
+        return False
+
+    def _same_layer_cycles(self) -> list[Failure]:
+        """A cycle among new Utilities' or new Managers' same-layer calls has no pulse order. New means introduced by a
+        pulsed row: a stranded service, or one a proving-path or pre-v2 row introduces, is in no pulse, so a cycle
+        through it orders nothing (T2-D16). One failure per strongly connected group, naming all its services."""
+        new = {name: service for name, service in self.services.items()
+               if service.introduced_in in self.grouped_ids and service.layer in NUMBERED_LAYERS.values()}
+        edges = {name: [call.callee for call in service.calls or ()
+                        if call.callee in new and new[call.callee].layer == service.layer]
+                 for name, service in new.items()}
+        return [
+            _failure(28, group[0], f"new same-layer calls form a cycle among {', '.join(group)}, so no pulse order exists")
+            for group in cyclic_groups(edges)
+        ]
+
+    def _check_29(self) -> list[Failure]:
+        behaviours_rows = {
+            match.group(1): row.id for row in self.groups.get(BEHAVIOURS, ()) if (match := VERTICAL.fullmatch(row.kind))
+        }
+        proving = {
+            match.group(1): row.id
+            for row in self.live
+            if row.id in self.proving and (match := VERTICAL.fullmatch(row.kind))
+        }
+        return [
+            _failure(29, behaviours_rows[behaviour],
+                     f"is a Behaviours row for {behaviour}, which the proving path's {proving[behaviour]} already carries")
+            for behaviour in sorted(behaviours_rows.keys() & proving.keys())
+        ]
+
+
+def _pulse_base(pulse: str) -> str:
+    match = PULSE.fullmatch(pulse)
+    return match.group(1) or match.group(0)
+
+
+def _pulse_key(pulse: str) -> tuple[int, int]:
+    """A valid `Pulse` value's place in the build order: its layer, then its number (the first is 1)."""
+    match = PULSE.fullmatch(pulse)
+    return PULSES.index(_pulse_base(pulse)), int(match.group(2) or 1)
+
+
+def _pulse_name(base: str, number: int) -> str:
+    return base if number == 1 else f"{base} {number}"
+
+
+def _is_milestone(row: IncrementRow) -> bool:
+    """A layer pulse's milestone: the row whose Increment starts with `<Pulse> complete:`."""
+    return row.pulse != BEHAVIOURS and row.name.startswith(f"{row.pulse} complete:")
+
+
+def _row_number(row: str) -> int:
+    return int(row[1:]) if re.fullmatch(r"I\d+", row) else 0
+
+
+def cyclic_groups(edges: dict[str, list[str]]) -> list[list[str]]:
+    """Every strongly connected group that holds a cycle (two or more names, or one that calls itself), by Tarjan.
+    Names keep `edges`' order inside a group, and groups are ordered by their first name."""
+    order = {name: position for position, name in enumerate(edges)}
+    index: dict[str, int] = {}
+    low: dict[str, int] = {}
+    stack: list[str] = []
+    on_stack: set[str] = set()
+    groups: list[list[str]] = []
+
+    def visit(name: str) -> None:
+        index[name] = low[name] = len(index)
+        stack.append(name)
+        on_stack.add(name)
+        for callee in edges[name]:
+            if callee not in index:
+                visit(callee)
+                low[name] = min(low[name], low[callee])
+            elif callee in on_stack:
+                low[name] = min(low[name], index[callee])
+        if low[name] == index[name]:
+            group: list[str] = []
+            while True:
+                member = stack.pop()
+                on_stack.discard(member)
+                group.append(member)
+                if member == name:
+                    break
+            if len(group) > 1 or name in edges[name]:
+                groups.append(sorted(group, key=order.__getitem__))
+
+    for name in edges:
+        if name not in index:
+            visit(name)
+    return sorted(groups, key=lambda group: order[group[0]])
 
 
 def _reachability(rows: dict[str, IncrementRow]) -> dict[str, set[str]]:

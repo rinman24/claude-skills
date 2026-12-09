@@ -162,7 +162,7 @@ The translator's validation list (it fails loudly back to wayfinder if any of th
 Call edges:
 
 20. Every call edge obeys the composition rules: no call up or sideways, except a queued Manager→Manager call; Clients call only Managers and Utilities; no Engine→Engine and no ResourceAccess→ResourceAccess call; an Engine may call ResourceAccess; only a Manager→Manager call may be queued (the glossary's Queued call); any layer may call a Utility.
-21. When a declaring row A calls a service B that has an `Introduced in`, every live increment touching A has a path of `Depends on` edges to B's `Introduced in`.
+21. When a declaring row A calls a service B that has an `Introduced in`, every live increment touching A has a path of `Depends on` edges to B's `Introduced in`. When B is stranded, check 21 asks for nothing: the dependency is either met by delivered history or impossible to meet, and the document can't tell which (T2-D16). If a live increment touches A, `design-to-board` warns once for the pair (stranded callee): the call holds only if B's withdrawn introducer was delivered. It is a warning, never a failure.
 
 Contracts:
 

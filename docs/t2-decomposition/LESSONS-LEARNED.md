@@ -141,6 +141,22 @@ design-to-board (`docs/design-to-board/LESSONS-LEARNED.md`) still apply.
 - **The job's `tmp/` dies with the job.** Save a board context bundle in the
   worktree's local `handoffs/`, beside the handoff that cites it.
 
+## 2026-12-06 · T2b-2
+
+- **Check a fixture against the format's own example, not only the code.**
+  The first draft of check 27 asked a milestone's Kind to name the next
+  pulse's milestone too. DESIGN-FORMAT's example (`ResourceAccess complete`
+  → I4 only) says no. Tests written from the code would have passed.
+- **When tests pass first time, mutate the code.** Three one-line
+  mutations (check 21's skip, 5(b)'s live filter, the `v2-from` skip) each
+  failed a test. A `sed` mutation that doesn't match is silent: grep for the
+  mutated text before you run the suite.
+- **Let a downstream check skip what an upstream check rejected.** Check 27
+  ignores rows with an invalid `Pulse` (check 24's), so one bad cell gives
+  one failure. Without that, every check 24 fixture also failed check 27.
+- **A tight boot list pays.** The handoff's grep-only reading took ~40K, and
+  the unit fit in one session.
+
 ## 2026-12-06 · T2-prep
 
 - **Check the next free ID in the other repo's open PRs too.** squadra PR
@@ -234,3 +250,16 @@ design-to-board (`docs/design-to-board/LESSONS-LEARNED.md`) still apply.
   file written with Write, then `bash <file>`, passed.
 - **Check a branch is merged before you delete it.** A merged PR for the
   head and `compare main...branch` `ahead_by` 0, both, in the same script.
+
+## 2026-12-09 · T2b-2-merge
+
+- **A ruling's stated reason can be wrong while its outcome is right.**
+  Check 21's skip was right, but "Calls lists it only if delivered" holds
+  only for the stranded service's own calls, not calls into it. Ask the
+  advisor about the reason, not only the choice.
+- **A new decision reaches older checks.** T2-D16 made a stranded callee a
+  warning; the review then found check 28 still failed a cycle through a
+  stranded Manager. After a decision, grep every check that reads the same
+  field (`introduced_in`).
+- **Check `headRefOid` before you trust `mergeable`.** Right after a push,
+  `gh pr view` can report the state of the previous head.
