@@ -1,6 +1,6 @@
 ---
 name: design-to-board
-description: Transcribe a cleared wayfinder design document (docs/design/<map>.md) into increments on squadra's board; it never designs. Validates the document (`wayfinder-design/2`; DESIGN-FORMAT checks 5–29, with operation-count, CRUD-verb and expendable-Manager warnings), reads squadra's board, reconciles the two and writes the withdrawals and queues through `squadra board`; `--dry-run` prints the plan and writes nothing. User-invoked only, after wayfinder's Publish says the document is cleared.
+description: Transcribe a cleared wayfinder design document (docs/design/<map>.md) into increments on squadra's board; it never designs. Validates the document (`wayfinder-design/2`; DESIGN-FORMAT checks 5–29, with operation-count, CRUD-verb, expendable-Manager and stranded-callee warnings), reads squadra's board, reconciles the two and writes the withdrawals and queues through `squadra board`; `--dry-run` prints the plan and writes nothing. User-invoked only, after wayfinder's Publish says the document is cleared.
 argument-hint: <docs/design/<map>.md> [--parent <id>] [--dry-run]
 disable-model-invocation: true
 ---

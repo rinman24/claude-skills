@@ -163,12 +163,45 @@ def test_replacement_introducer_passes_beside_a_withdrawn_toucher(make_pulsed_do
     assert result.valid, _lines(result)
 
 
-@pytest.mark.parametrize("calls", ["InvoiceAccess, Clock", "InvoiceAccess, Clock, StrandedEngine"])
-def test_check_21_asks_nothing_for_a_stranded_callee(calls: str, make_pulsed_document, validate) -> None:
-    """Fixture 5, and the T2b-2 ruling: a caller's `Calls` lists a stranded service only if its creator was delivered."""
-    result = validate(make_pulsed_document(*STRANDED_ENGINE, (REMINDER_ROW, REMINDER_ROW.replace("| InvoiceAccess, Clock |", f"| {calls} |"))))
+def _reminder_calls(calls: str) -> tuple[str, str]:
+    return REMINDER_ROW, REMINDER_ROW.replace("| InvoiceAccess, Clock |", f"| {calls} |")
+
+
+def test_check_21_asks_nothing_when_no_caller_lists_the_stranded_service(make_pulsed_document, validate) -> None:
+    """Fixture 5: no `Calls` lists the stranded service, so check 21 asks for nothing and nothing warns."""
+    result = validate(make_pulsed_document(*STRANDED_ENGINE))
 
     assert result.valid, _lines(result)
+    assert result.warnings == ()
+
+
+def test_stranded_callee_of_live_work_warns_once(make_pulsed_document, validate) -> None:
+    """T2-D16: check 21 skips a stranded callee (delivered history or never built; the document can't tell) and warns
+    once per caller–callee pair when a live row touches the caller. Live I10 touches ReminderManager."""
+    result = validate(make_pulsed_document(*STRANDED_ENGINE, _reminder_calls("InvoiceAccess, Clock, StrandedEngine")))
+
+    assert result.valid, _lines(result)
+    assert result.warnings == (
+        "warning (stranded callee) · ReminderManager · calls `StrandedEngine`, whose introducer I15 is withdrawn; "
+        "live I10 touches `ReminderManager`, so this holds only if I15 was delivered · "
+        "consider revising the map in wayfinder; this blocks nothing",
+    )
+
+
+def test_stranded_callee_with_no_live_caller_is_quiet(make_pulsed_document, validate) -> None:
+    """T2-D16: a caller no live row touches records history only; no planned work rests on the call."""
+    result = validate(make_pulsed_document(
+        _withdrawn_row("StrandedEngine, DunningManager"),
+        (ORDER_ROW, ORDER_ROW
+         + "\n| StrandedEngine | Engine | what it hides | I15 | none |"
+         + "\n| DunningManager | Manager | when dunning runs | I15 | StrandedEngine |"),
+        (REMINDING, REMINDING
+         + "\n| StrandedEngine | Settling | settle | SettleFacts | SettlePlan | Facts→Plan |"
+         + "\n| DunningManager | Dunning | dun | DunCommand | DunResult | Command→Result |"),
+    ))
+
+    assert result.valid, _lines(result)
+    assert result.warnings == ()
 
 
 def test_stranded_service_needs_a_calls_cell(make_pulsed_document, validate) -> None:

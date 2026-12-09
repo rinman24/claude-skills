@@ -136,7 +136,8 @@ class DocumentChecksEngine:
         return failures
 
     def warnings(self, document: DesignDocument) -> list[str]:
-        """Operation count per contract, CRUD verbs, and the all-Query→Result Manager; report lines, in that order."""
+        """Operation count per contract, CRUD verbs, the all-Query→Result Manager and stranded callees (T2-D16); report
+        lines, in that order."""
         lines: list[str] = []
         by_contract: dict[tuple[str, str], int] = defaultdict(int)
         for operation in document.operations:
@@ -159,6 +160,28 @@ class DocumentChecksEngine:
                 reason = (f"every operation is {TypePair.QUERY_TO_RESULT}: a Manager with no state change to sequence "
                           "is probably expendable, a pass-through to its ResourceAccess")
                 lines.append(Failure(f"{WARNING} (expendable Manager)", service.name, reason, WARNING_FIX).line())
+        lines += self._stranded_callees(document)
+        return lines
+
+    def _stranded_callees(self, document: DesignDocument) -> list[str]:
+        """T2-D16: once per (caller, stranded callee) pair, when a live row touches the caller. The call holds only if
+        the withdrawn introducer was delivered, which the document doesn't record (T2-D12 (7))."""
+        rows = {row.id: row for row in document.increments}
+        services = {service.name: service for service in document.services}
+        lines: list[str] = []
+        for caller in document.services:
+            touching = [row.id for row in document.increments if row.live and caller.name in row.touches]
+            if not touching:
+                continue
+            for call in caller.calls or ():
+                callee = services.get(call.callee)
+                introducer = callee.introduced_in if callee else None
+                if introducer is None or introducer not in rows or rows[introducer].live:
+                    continue
+                reason = (f"calls `{call.callee}`, whose introducer {introducer} is withdrawn; live "
+                          f"{', '.join(touching)} touch{'es' if len(touching) == 1 else ''} `{caller.name}`, "
+                          f"so this holds only if {introducer} was delivered")
+                lines.append(Failure(f"{WARNING} (stranded callee)", caller.name, reason, WARNING_FIX).line())
         return lines
 
     def _check_16(self, document: DesignDocument, services: dict[str, Service]) -> list[Failure]:
@@ -199,8 +222,9 @@ class DocumentChecksEngine:
         return failures
 
     def _check_21(self, document: DesignDocument, services, rows, live, reach) -> list[Failure]:
-        """A stranded callee (its introducer withdrawn) asks for nothing: `Calls` lists it only if that introducer was
-        delivered (T2-D12 (3)), so no row is left to depend on, and a dependency on it would trip check 14."""
+        """A stranded callee (its introducer withdrawn) asks for nothing (T2-D16): the dependency is either met by
+        delivered history or impossible to meet, and the document can't tell which (T2-D12 (7)). A dependency on the
+        withdrawn introducer would trip check 14. `warnings` reports the call instead when live work rests on it."""
         failures: list[Failure] = []
         for caller in document.services:
             for call in caller.calls or ():
