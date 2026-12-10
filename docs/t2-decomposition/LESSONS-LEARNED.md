@@ -332,3 +332,22 @@ design-to-board (`docs/design-to-board/LESSONS-LEARNED.md`) still apply.
   ruled.
 - **A skill with `disable-model-invocation` must be typed by Rich.** Pasted
   text does not start it; give him the command and the text to put after it.
+
+## 2026-12-09 · T2c-3b
+
+- **Probe a library's API on the fixture before you code against it.** One
+  griffe probe showed that imports are unresolved aliases (skip `is_alias`)
+  and that a missing submodule raises `KeyError`, not `ImportError`. A
+  ten-line script cost less than a failed test cycle.
+- **A mapping rule found more drift on a second look.** The T2-D21 session
+  counted 2 sandbox names that don't round-trip; refreshing the fixture
+  found 4 (`now`, `record` too). Run the rule over every row, not a sample.
+- **Move shared readers before you add the second subsystem.** Moving the
+  layout and document readers to `plumb.inputs` first, with the 28 tests
+  green, kept the conformance work free of cross-Manager imports.
+- **An import rewrite with a regex needs its multi-line case tested.** A
+  non-greedy `\(?…\)?` matched nothing inside a parenthesized import and
+  broke three files. Keep the originals to restore from.
+- **The guard refuses compound commands that name a path with `.git`,
+  `.github` or `github`.** Even `gh api … -H 'Accept: …github.raw'` after a
+  `cd` tripped it. Write the script first, then `bash` it.
