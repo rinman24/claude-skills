@@ -351,3 +351,22 @@ design-to-board (`docs/design-to-board/LESSONS-LEARNED.md`) still apply.
 - **The guard refuses compound commands that name a path with `.git`,
   `.github` or `github`.** Even `gh api … -H 'Accept: …github.raw'` after a
   `cd` tripped it. Write the script first, then `bash` it.
+
+## 2026-12-10 · T2c-3c
+
+- **A test fixture helper can hide the case it seeds.** `_package` made only
+  the leaf `__init__.py`, so the grouping package was a namespace package and
+  grimp skipped it: the test failed for the wrong reason. Check why a new test
+  fails before you trust the red.
+- **A stale `config --check` can be the right answer.** A new layout service
+  needs `plumb config` first; the test regenerates, then checks that `--check`
+  agrees. Assert agreement, not a first-run exit code.
+- **Show a new import contract bites.** The layers contract kept a
+  `plumb.config` → `plumb.conformance` import; only the independence contract
+  broke on it. One temporary import proved the fix.
+- **The isolation guard refuses heredocs and loops in Bash.** Write the
+  snippet or script with the Write tool and run it with `bash`/`python3`.
+- **Advisor amendments can widen a fix.** Juval turned the grouping-package
+  proposal (exempt it) into a recursive scan, because the proposal hid
+  non-service modules under it. Write the proposal's failure case into the
+  bundle so the advisor can test it.
