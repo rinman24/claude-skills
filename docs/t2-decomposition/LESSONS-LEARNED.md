@@ -306,3 +306,17 @@ design-to-board (`docs/design-to-board/LESSONS-LEARNED.md`) still apply.
 - **Read a ruleset before you draft its PUT.** Build the body from the GET,
   change one array, and check the body offline (no bypass actors, the
   expected contexts) before anyone sends it.
+
+## 2026-12-09 · T2c-3-design
+
+- **A surface named in the glossary is not a surface mapped to code.** The
+  glossary named all three surfaces, but the operations surface had no rule
+  for finding a contract's class. Check the fixture: a row and a class with
+  different names show the gap at once.
+- **Ask two advisors in parallel when a question crosses their areas.** Eric
+  and Juval agreed on four of five points; the one split (document or layout)
+  was a boundary question, and Rich's tiebreak rule settled it with no
+  second round.
+- **Advisor rounds and boot reading fill a session.** Boot reading (~45K) plus
+  two advisor rounds left no room for an ~80K build. When a unit can stop for
+  a ruling, plan it as two sessions: design and build.
