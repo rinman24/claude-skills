@@ -282,3 +282,27 @@ design-to-board (`docs/design-to-board/LESSONS-LEARNED.md`) still apply.
 - **Keep generated text stable across states.** A comment naming the
   source document made the config check fail when only the status changed.
   Put only what the rules depend on in generated text.
+
+## 2026-12-09 · T2c-2b
+
+- **A fixture test that parses a report breaks when the report's format
+  changes.** With `ignore_imports`, import-linter prints `BROKEN (2 ignored
+  imports)`; an `endswith("BROKEN")` match missed it, and two fixtures
+  failed. Match on the status word, and read a failing fixture's output
+  before you suspect the rule.
+- **A tool's test target is not a valid document.** plumb's fixture
+  document reads fine for plumb but failed 9 of design-to-board's checks.
+  Run design-to-board's checks engine directly (reader plus checks, no
+  board) under Python 3.12; it takes seconds.
+- **Show a new fixture adds coverage.** Run it against the old config: it
+  must pass there and fail with the new one.
+- **Ask the language advisor about a PR before it is pushed.** Eric found
+  wording that the structure had already changed (the composition root as
+  an exemption, "contract" for an import rule). Fixing it before the push
+  cost one regeneration; after merge it would cost a second rule-source PR.
+- **The Git Data API deletes a file with a tree entry whose `sha` is
+  null.** `app_commit.py` now takes `!path` for that; copy the updated
+  tool from this worktree's `handoffs/tools/`.
+- **Read a ruleset before you draft its PUT.** Build the body from the GET,
+  change one array, and check the body offline (no bypass actors, the
+  expected contexts) before anyone sends it.
