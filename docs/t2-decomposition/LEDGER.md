@@ -85,15 +85,18 @@ Cite these by ID; don't copy them here.
     `docs/design/skeleton.md` (cleared by hand; passes design-to-board's
     checks), generated configs, and three jobs through plumb's Action:
     `config-check`, `import-direction` (required), `import-edges (advisory)`.
+    Merged 2026-12-09 as `a55b4ff`; all three green on `main`'s push run.
     The sandbox keeps `import-linter==2.15` for the fixture test only.
   - Rulesets on `main`, no bypass actors:
-    - `26103469` "import-direction required", active: required status check
-      `import-direction` from GitHub Actions (integration 15368).
+    - `26103469` "import-direction required", active: required status checks
+      `import-direction` and, since 2026-12-09 (T2-D18), `config-check`, both
+      from GitHub Actions (integration 15368).
     - `26103470` "rule sources: code-owner review", active since
       2026-12-08 (T2-org): a `pull_request` rule with code-owner review and
       0 approvals (T2-D15 (1)).
   - Since ruleset A, a commit reaches `main` only through a PR whose
-    `import-direction` check passed. That includes the `[fleet] name`
+    `import-direction` and `config-check` checks passed (`config-check`
+    since T2-D18). That includes the `[fleet] name`
     bookkeeping.
   - The plan allows rulesets on this private repo. Branch protection GET
     returned 404 "Branch not protected", not the 403 upgrade message, and a
@@ -247,13 +250,16 @@ End:
   The tag is yours (a release is outward and permanent); T2c-2b pins it.
   Done 2026-12-09: merged as `e6a2035`, `v0.1.0` tags it.
 - [x] Start T2c-2b from its handoff once `v0.1.0` exists. Done 2026-12-09.
-- [ ] Review and approve sandbox PR #22
+- [x] Review and approve sandbox PR #22
   (https://github.com/quiet-development/squadra-sandbox/pull/22), then merge it.
+  Merged 2026-12-09 (`a55b4ff`).
 - [ ] After #22 merges and `config-check` is green on `main`'s push run, add
   `config-check` to ruleset `26103469` (T2-D18 (3)) in your own shell:
   `bash /Users/richinman/Code/claude-skills/docs/t2-decomposition/handoffs/tools/t2-d18-require-config-check.sh`.
   It prints the rules before and the checks after; expect
   `["import-direction","config-check"]` and no bypass actors.
+  Done 2026-12-09; the session's GET confirmed: active, no bypass actors,
+  both contexts from integration 15368.
 - [ ] Write the Choice in the two 2026-12-09 board sessions
   (`2026-12-09-juval-config-check-required.md`: adopted;
   `2026-12-09-eric-t2c-2b-sandbox-language.md`: fixes in #22, T2c-2c, T2-gloss).
@@ -290,7 +296,7 @@ End:
 | T2c-2a | Create plumb's repo (`quiet-development/plumb`, T2-D17). Build the config generator (`plumb config`): a per-service allow-list from each service's latest declaration, plus a rules-only tier (DB-D22). Build the config check (`plumb config --check`, T2-D2), plumb's CI, the composite Action and the Azure step template (T2C-STATE-OF-THE-ART §3). Tag `v0.1.0` after merge | T2-E (name), T2a (format), T2c-1 | ~80K | done | plumb PR #1 (`feat/config-generator`), CI green, waiting on Rich. Split from T2c-2 at the start (boot reading ~45K): the sandbox PR needs a plumb tag, so it is T2c-2b. plumb has its own reader (front matter, Services, Increments), not design-to-board's. The service layout is `service-layout.toml` (T2-D3), with `[layers]`, `[composition_root]`, `[services.*]` and `[exemptions.*]`. The implementation rule protects a service's whole package and ignores imports of its contract module, so a new implementation module needs no regeneration. plumb's commits go through the Git Data API with the App's token: the guard refuses local git on a second checkout |
 | T2c-2b | Sandbox PR: replace T2c-1's hand-written configs with plumb's (`v0.1.0`). Rename `layer-map.toml` to `service-layout.toml` (T2-D3); replace the provisional `docs/design/skeleton.md` with a `wayfinder-design/2` document; run the config check in its own CI job through the Action; update CODEOWNERS and the fixture test | T2c-2a (tag) | ~50K | done | Sandbox PR #22, authored by the App, 4 commits, CI green on all three jobs, BLOCKED until Rich approves (T2-D15 (1)). plumb's fixture document failed 9 design-to-board checks (22, 25, 27); the sandbox's adds a Clients pulse, a milestone per layer pulse and Contracts rows, and passes. The fixture test's parser missed `BROKEN (2 ignored imports)`; fixed, and fixture `new-implementation-module` added. `/ask-juval` gave T2-D18; `/ask-eric` gave the wording fixes (applied in #22), T2c-2c's plumb fixes and T2-gloss. Juval's blocking question answered: wayfinder's Publish writes `docs/design/` and doesn't run `plumb config` (T2-pub) |
 | T2c-3 | Conformance check in plumb (`plumb conformance`), proved on seeded fixtures: a known surplus edge, a shortfall, an undeclared operation and a missing module against a hand-written document; it must report exactly those (DB-D23) | T2c-2a | ~80K | todo | JSON is the record and Markdown is rendered from it, with three outcomes per surface: `match`, `surplus`, `shortfall` (T2-D2) |
-| T2c-2c | plumb `v0.1.1` from Eric's review (`2026-12-09-eric-t2c-2b-sandbox-language.md`): the generated header stops listing the composition root as an exemption; the import rule "Clients call Managers only" becomes "Clients call Managers and Utilities only" (DESIGN-FORMAT check 20); the Action inputs become `composition-rules` and `edge-rules`; README words ("container", "protects", "ignores"). Then a sandbox PR moving to `v0.1.1` (regenerate; fixture test names), and T2-D18's stale-config test once `config-check` is required | T2c-2b merged, T2-D18 step 3 | ~50K | todo | A plumb change needs a plumb PR and a new tag (Rich's) |
+| T2c-2c | plumb `v0.1.1` from Eric's review (`2026-12-09-eric-t2c-2b-sandbox-language.md`): the generated header stops listing the composition root as an exemption; the import rule "Clients call Managers only" becomes "Clients call Managers and Utilities only" (DESIGN-FORMAT check 20); the Action inputs become `composition-rules` and `edge-rules`; README words ("container", "protects", "ignores"). Then a sandbox PR moving to `v0.1.1` (regenerate; fixture test names) that also finishes T2-D18 step 4 in the sandbox (README: both checks required; workflow comment on `config-check`: "Required status check on main (T2-D18)"), and T2-D18's stale-config test | T2c-2b merged, T2-D18 step 3 (both done 2026-12-09) | ~50K | todo | A plumb change needs a plumb PR and a new tag (Rich's) |
 | T2-gloss | Glossary docs PR (domain-modeling, Eric's review): reject "Standing exemption" under Composition root; define Contract module, Implementation module and Edge rule ("allow-list" stays a description); the Service layout definition gains `[layers]` | — | ~30K | todo | Its own docs PR (Rich, 2026-12-09). T2c-2c's plumb README uses these words |
 | T2-pub | wayfinder's Publish runs `plumb config` and commits the configs with the document when the target repo has `service-layout.toml` (Juval's blocking question, T2-D18). Otherwise a required `config-check` blocks every Publish until someone runs it by hand | T2-D18 | ~30K | todo | Publish's `revising` step changes only the status; plumb keeps a revising document's committed rules, so that step needs nothing |
 | T2-r5 | Sandbox r5: the first map squadra builds, delivered through merges, then checked. Advisory until a run has zero check defects (DB-D23) | T2a, T2b, T2c-3, T2-pub, squadra delivering through merges, `[fleet] name`, T2-D13 (agent PR author, ruleset B enabled), squadra SQ13 (no fallback to `gh`'s login), T2-D15 (4) (b1) (a Claude session that opens PRs reports the App; needs the Claude-session credential rule), the sandbox's glossary seeded (T2-D6) | ~80K | todo | If squadra can't yet deliver through merges, that gap goes on squadra's ledger and T2c still closes on its fixtures |
