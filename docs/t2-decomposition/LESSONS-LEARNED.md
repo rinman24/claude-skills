@@ -320,3 +320,15 @@ design-to-board (`docs/design-to-board/LESSONS-LEARNED.md`) still apply.
 - **Advisor rounds and boot reading fill a session.** Boot reading (~45K) plus
   two advisor rounds left no room for an ~80K build. When a unit can stop for
   a ruling, plan it as two sessions: design and build.
+
+## 2026-12-09 · T2-D21
+
+- **Check a tool's fixture against the real target before asking about it.**
+  Juval's blocking question (does the fixture pass check 22?) was answered
+  by one read of the sandbox's document: plumb's fixture was a stale copy.
+- **A new naming rule must be run against existing names.** Under T2-D20
+  the sandbox's "place an order" maps to `place_an_order`, not its
+  `place_order`. Apply a mapping rule to the real target the day it is
+  ruled.
+- **A skill with `disable-model-invocation` must be typed by Rich.** Pasted
+  text does not start it; give him the command and the text to put after it.
