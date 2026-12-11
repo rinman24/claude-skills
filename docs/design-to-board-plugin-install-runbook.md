@@ -63,6 +63,10 @@ squadra board --help          # squadra with all five board verbs (SQ8 or later:
 gh auth status                # GitHub provider: gh's own auth, `project` scope
 ```
 
+Once squadra SQ13 lands (squadra ledger N48), `squadra board` never uses `gh`'s
+own login: it runs under the fleet credential configured on the host, and
+refuses with none configured.
+
 `squadra` isn't a plugin dependency; install it as a uv tool from the commit you
 want (a local clone may be behind `origin/main`):
 
