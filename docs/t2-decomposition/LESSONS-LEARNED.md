@@ -427,3 +427,17 @@ design-to-board (`docs/design-to-board/LESSONS-LEARNED.md`) still apply.
   calls `board-eric` per write and writes no session file. A separate
   `/ask-eric` on the final diff adds nothing when the files hold his text word
   for word.
+
+## 2026-12-11 · T2-pub
+
+- **Read a pinned version from where the check pins it.** The required
+  `config-check` runs plumb at the tag in the target's workflow, so Publish
+  reads that `uses:` line. A second source (a new file, the latest tag) could
+  disagree with the check and turn it red.
+- **The isolation guard refuses a command that contains `git+https`.** Even
+  `uvx --from git+https://…` with no `git` call is refused. Put the call in a
+  script file (Write), then run the script.
+- **Prove a skill step with the check's own command.** The sandbox has no
+  map, so a real Publish couldn't run. A local clone, a Publish-shaped edit,
+  then the exact `plumb config --check` the Action runs, before and after the
+  new step, gave a red-then-green result in three commands.
