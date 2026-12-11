@@ -441,3 +441,9 @@ design-to-board (`docs/design-to-board/LESSONS-LEARNED.md`) still apply.
   map, so a real Publish couldn't run. A local clone, a Publish-shaped edit,
   then the exact `plumb config --check` the Action runs, before and after the
   new step, gave a red-then-green result in three commands.
+- **A skill step that runs a tool must name where it runs.** `plumb config`
+  defaults `--root` to the shell's directory, and the Action takes a `root`
+  input. Read the root from the same CI step as the tag, and pass it.
+- **Restore every file a failed tool can write, not only yours.** plumb
+  writes two configs one after the other; a failure between them leaves one
+  rewritten.
