@@ -30,6 +30,7 @@ from contracts import (
     Failure,
     FrontMatter,
     IncrementRow,
+    Operation,
     Service,
     TypePair,
 )
@@ -283,17 +284,18 @@ class DocumentChecksEngine:
     def _check_31(self, document: DesignDocument) -> list[Failure]:
         """Each operation's name has the format's shape, and is unique per service (T2-D21 (5): one class per service)."""
         failures: list[Failure] = []
-        contracts: dict[tuple[str, str], list[str]] = defaultdict(list)
+        # Keyed on the name with case, `_` and `-` folded, so a repeat is reported in the same pass as a bad shape (DB-D6).
+        first: dict[tuple[str, str], Operation] = {}
         for operation in document.operations:
             where = f"{operation.service}.{operation.operation}"
             if not OPERATION_NAME.fullmatch(operation.operation):
                 failures.append(_failure(31, where, "isn't lowercase ASCII words (a letter, then letters or digits) "
                                                     "separated by single spaces"))
-            contracts[(operation.service, operation.operation)].append(operation.contract)
-        for (service, name), on in contracts.items():
-            if len(on) > 1:
-                listed = ", ".join(f"`{contract}`" for contract in on)
-                failures.append(_failure(31, f"{service}.{name}", f"is on {listed}; operation names are unique per service"))
+            key = (operation.service, " ".join(re.split(r"[\s_-]+", operation.operation.lower())))
+            earlier = first.setdefault(key, operation)
+            if earlier is not operation:
+                failures.append(_failure(31, where, f"on `{operation.contract}` repeats `{earlier.operation}` on "
+                                                    f"`{earlier.contract}`; operation names are unique per service"))
         return failures
 
     def _check_7(self, increments: tuple[IncrementRow, ...]) -> list[Failure]:

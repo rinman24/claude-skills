@@ -238,14 +238,15 @@ def test_check_20_names_the_call_up(make_document, validate) -> None:
     assert result.failures[0].reason == "calls `InvoiceManager`: ResourceAccess→Manager is a call up or sideways"
 
 
-@pytest.mark.parametrize("name", ["UPDATE_ORDER", "GETInvoice", "Create", "delete2"])
-def test_crud_verb_warns_whatever_the_case(name, make_document, validate) -> None:
+@pytest.mark.parametrize("name", ["update order", "get invoice", "create", "delete2 order"])
+def test_crud_verb_warns_on_each_verb(name, make_document, validate) -> None:
     result = validate(make_document((STORE, f"| {name} | InvoiceSpec | | Spec |")))
 
+    assert result.valid
     assert [line.split(" · ")[0] for line in result.warnings] == ["warning (CRUD verb)"]
 
 
-@pytest.mark.parametrize("name", ["GETTERInvoice", "settle_invoice", "Updater"])
+@pytest.mark.parametrize("name", ["getter invoice", "settle invoice", "updater"])
 def test_crud_verb_ignores_words_that_only_start_like_one(name, make_document, validate) -> None:
     assert validate(make_document((STORE, f"| {name} | InvoiceSpec | | Spec |"))).warnings == ()
 
@@ -259,5 +260,15 @@ def test_check_31_names_both_contracts_of_a_repeated_operation(make_document, va
     result = validate(make_document(*FAILING["check 31, a name on two contracts of one service"]))
 
     assert [(f.row, f.reason) for f in result.failures] == [
-        ("InvoiceManager.raise invoice", "is on `Invoicing`, `Billing`; operation names are unique per service"),
+        ("InvoiceManager.raise invoice", "on `Billing` repeats `raise invoice` on `Invoicing`; operation names are unique per service"),
+    ]
+
+
+def test_check_31_reports_a_repeat_hidden_by_a_bad_shape_in_one_pass(make_document, validate) -> None:
+    edit = (RAISE, RAISE + "\n| InvoiceManager | Billing " + RAISE.replace("raise invoice", "Raise_invoice"))
+    result = validate(make_document(edit))
+
+    assert [f.reason.split(";")[0] for f in result.failures] == [
+        "isn't lowercase ASCII words (a letter, then letters or digits) separated by single spaces",
+        "on `Billing` repeats `raise invoice` on `Invoicing`",
     ]
