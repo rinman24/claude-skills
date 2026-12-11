@@ -1,7 +1,7 @@
 {
   "name": "wayfinder",
-  "version": "0.3.1",
-  "description": "Chart the way to one destination too big for a single session: a committed map of decision tickets under .scratch/wayfinder/, resolved one per session with grilling and domain-modeling, then published as a design document of increments. Writes only the map and the design document; never builds.",
+  "version": "0.4.0",
+  "description": "Chart the way to one destination too big for a single session: a committed map of decision tickets under .scratch/wayfinder/, resolved one per session with grilling and domain-modeling, then published as a design document of increments. Writes only the map and the design document (and, in a repo with plumb's service layout, runs plumb to regenerate its import-linter configs); never builds.",
   "author": {
     "name": "rinman24"
   },

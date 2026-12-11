@@ -40,7 +40,7 @@
     {
       "name": "wayfinder",
       "source": "./plugins/wayfinder",
-      "description": "Chart the way to one destination too big for a single session: a committed map of tickets resolved one per session with grilling and domain-modeling, published as a design document of increments. Writes only the map and the design document; never builds.",
+      "description": "Chart the way to one destination too big for a single session: a committed map of tickets resolved one per session with grilling and domain-modeling, published as a design document of increments. Writes only the map and the design document (and, in a repo with plumb's service layout, runs plumb to regenerate its import-linter configs); never builds.",
       "category": "productivity"
     },
     {
