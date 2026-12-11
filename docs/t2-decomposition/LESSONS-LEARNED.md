@@ -370,3 +370,25 @@ design-to-board (`docs/design-to-board/LESSONS-LEARNED.md`) still apply.
   proposal (exempt it) into a recursive scan, because the proposal hid
   non-service modules under it. Write the proposal's failure case into the
   bundle so the advisor can test it.
+
+## 2026-12-10 · T2c-2c
+
+- **A term fix you add yourself needs the advisor's test too.** A README
+  sentence defining Exemption by rule names held for the implementation rule
+  and failed on every contract rule. Run a definition against every entry it
+  claims to cover, not the one that prompted it.
+- **A rename sweep must include the repo's own CI.** The Action's inputs
+  changed and plumb's own workflow matrix still passed the old names. Grep
+  `.github/` too; the guard blocks it in compound commands, so use Read.
+- **A rule name is a promise; check what the rules enforce.** "Clients call
+  Managers and Utilities only" allowed Client → Client, because the
+  exhaustive layers rule allows imports within a layer. Review found it;
+  Rich ruled a new rule (T2-D23).
+- **import-linter refuses overlapping modules in one independence rule**
+  ("Modules have shared descendants"). A `<layer>.*` rule treats a grouping
+  package as one unit; grouped services need a rule of their own. A
+  ten-line probe settled it before any code.
+- **A tag bump that changes generated text breaks every target's config
+  check.** Say in the upgrade note to regenerate with the bump.
+- **Keep a snapshot before each commit's edits.** A copy of the pushed tree
+  (`plumb-c1`) gave the reviewer exactly the second commit's diff.
