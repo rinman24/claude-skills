@@ -392,3 +392,20 @@ design-to-board (`docs/design-to-board/LESSONS-LEARNED.md`) still apply.
   check.** Say in the upgrade note to regenerate with the bump.
 - **Keep a snapshot before each commit's edits.** A copy of the pushed tree
   (`plumb-c1`) gave the reviewer exactly the second commit's diff.
+
+## 2026-12-11 · T2c-2d
+
+- **A stale-config test must use an edit the code still satisfies.** The
+  required job also runs the edge rules on the clean tree (the fixture test),
+  so removing an importer the code uses turns `import-direction` red too. Only
+  an importer the code doesn't use isolates `config-check`. Simulate the PR
+  locally first, then probe every candidate edit; one script settled it.
+- **A copied `.venv` still points at the old tree.** Its editable install
+  reads the source it was built from, so a probe in a copy reports the
+  original code. Set `PYTHONPATH=<copy>/src`, or `uv sync` in the copy.
+- **A review needs a repo; give it one.** The sandbox change lived in a tmp
+  tree. A throwaway local repo (base commit, change commit) let
+  `/code-review high` run on a real diff before the App pushed.
+- **Every sandbox write goes through the App, closes and comments too.**
+  `gh pr close` and `gh pr comment` act as Rich's login (T2-D17). Use the
+  App's token with the REST API for those as well.
