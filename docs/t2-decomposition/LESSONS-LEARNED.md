@@ -409,3 +409,21 @@ design-to-board (`docs/design-to-board/LESSONS-LEARNED.md`) still apply.
 - **Every sandbox write goes through the App, closes and comments too.**
   `gh pr close` and `gh pr comment` act as Rich's login (T2-D17). Use the
   App's token with the REST API for those as well.
+
+## 2026-12-11 · T2-gloss
+
+- **Read the code before you define a term the code implements.** The
+  settled Exemption ("an import allowed against the rules") was wrong twice:
+  plumb records a package, and two rules apply no exemption. Three short
+  reads of `rules_engine.py` found both; the README alone did not.
+- **Answer an advisor's blocking question from the format, not from memory.**
+  Eric asked if a Client may have Contracts rows; DESIGN-FORMAT check 22 said
+  yes, and that changed two definitions. One grep, then a follow-up message
+  to the same agent, kept his context.
+- **A conditional yes is not a yes for lines it doesn't name.** Rich approved
+  "lines 1–8 if Juval doesn't object". Line 10 and the settled rows needed
+  their own yes after Juval.
+- **The domain-modeling skill replaces `/ask-eric` for glossary writes.** It
+  calls `board-eric` per write and writes no session file. A separate
+  `/ask-eric` on the final diff adds nothing when the files hold his text word
+  for word.

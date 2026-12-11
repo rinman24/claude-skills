@@ -37,6 +37,7 @@ _Avoid_: async call, event
 
 **Composition root**:
 The one package that constructs and wires services, and so may import their implementation modules.
+_Avoid_: standing exemption
 
 **Use case**:
 Löwy's required behaviour of the system: one trigger from one Client, carried by a call chain through the layers. In a design document each behaviour B<n> is one use case; one that queues a deferred use case through a queued call is still one.
@@ -47,8 +48,14 @@ A Manager with no sequence to encapsulate, existing only to satisfy the guidelin
 ### Contracts
 
 **Contract**:
-A named set of a service's public operations; a service has one or two.
+A named set of a service's public operations; a service has one or two. For each service, the latest cleared design document with Contracts rows for it holds.
 _Avoid_: interface, API
+
+**Contract module**:
+The module the service layout names as a service's `contract`; it holds the service's contracts and is the only part of the service a call edge lets another service import. A Client has contracts but no contract module, since no call edge reaches it.
+
+**Implementation module**:
+Any module in a service's package other than its contract module.
 
 **Operation**:
 One entry on a contract: a domain verb, an input type and an output type.
@@ -67,19 +74,22 @@ The number of operations on one contract, not on one service.
 ### Enforcement on every PR
 
 **Service layout**:
-The target-owned file that places each service at its repo path, names the composition root, records exemptions, and gives the layer of each rules-only service.
+The target-owned file that places each layer and each service at its package, names the contract module of each service that has one and binds each of its contracts to a class there, names the composition root, records exemptions, and gives the layer of each rules-only service.
 _Avoid_: layer map
 
 **Exemption**:
-An import allowed against the rules, recorded in the service layout with its reason.
+A package allowed against the edge rules and against the rules forbidding calls within its layer, recorded in the service layout with its reason.
 _Avoid_: baseline, ignore
 
 **Generated config**:
 The committed import-linter config that plumb generates from the declarations and the service layout.
 
 **Import rule**:
-One entry in the generated config, enforcing either a composition rule or one service's call edges.
+One entry in the generated config: an edge rule, or one that enforces a composition rule.
 _Avoid_: import-linter contract
+
+**Edge rule**:
+An import rule enforcing the call edges into one edge-enforced service; each such service has one for its contract module and one for its implementation modules, and a Client only the second.
 
 **Rules-only / edge-enforced**:
 A service in the service layout with no declaration is rules-only: it gets the composition rules only. From its first declaration it is edge-enforced.
@@ -89,7 +99,7 @@ The check that runs on every PR and fails on any import the generated config for
 _Avoid_: architecture test (unqualified)
 
 **Forbidden import**:
-An import that breaks a composition rule, a declared call edge, or the composition root's sole access to implementation modules.
+An import that breaks a composition rule or a call edge, or reaches an implementation module from anywhere but its own service and the composition root, unless an exemption allows it.
 
 **Config check**:
 The check that runs on every PR and fails when the committed generated config differs from what plumb generates now.
@@ -115,6 +125,10 @@ _Avoid_: divergence
 **Shortfall**:
 A conformance check finding: declared, not built.
 _Avoid_: absence
+
+**Not checked**:
+A conformance check record, with its reason, for a service a surface could not compare; never a finding and never a match.
+_Avoid_: skipped, excluded, n/a, coverage
 
 ### Tool
 
