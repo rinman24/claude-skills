@@ -447,3 +447,18 @@ design-to-board (`docs/design-to-board/LESSONS-LEARNED.md`) still apply.
 - **Restore every file a failed tool can write, not only yours.** plumb
   writes two configs one after the other; a failure between them leaves one
   rewritten.
+
+## 2026-12-11 · T2-opname
+
+- **Grep for the code a handoff names before you plan around it.** The
+  handoff said "design-to-board's check 4 and its tests"; there are none.
+  Check 4 is in "From the map", run by wayfinder through Lookup. One grep for
+  `rejected-form` found this before any edit.
+- **Answer a gating question with a scan, not a guess.** Juval's "gate on
+  `format` if a published map breaks the rule" was settled by a 20-line
+  script over every `wayfinder-design` file: no published map has Contracts,
+  so no gate. Only the fixtures broke the rule.
+- **A prose check can still be tested.** Eric's check 4 tests ran as a
+  throwaway script on the real `GLOSSARY-SETTLED.md`, before and after the
+  normalization, with the collision clause. Record the result; don't add it
+  to a plugin that doesn't run the check.

@@ -15,10 +15,10 @@ PROVING_PATH = "- Proving path: invoicing, I1–I4"
 MANAGER_CALLS = "| I1 | InvoiceAccess, OrderAccess, Clock |"
 PORTAL_ROW = "| PortalClient | Client | | | InvoiceManager |"
 CLOCK_ROW = "| Clock | Utility | | | |"
-RAISE = "| raise_invoice | DeliveryCommand | InvoiceResult | Command→Result |"
-STORE = "| store_invoice | InvoiceSpec | | Spec |"
-FIND = "| find_invoices | InvoiceSpec | InvoiceRows | Spec→Rows |"
-LIST = "| list_invoices | InvoiceQuery | InvoiceListResult | Query→Result |"
+RAISE = "| raise invoice | DeliveryCommand | InvoiceResult | Command→Result |"
+STORE = "| store invoice | InvoiceSpec | | Spec |"
+FIND = "| find invoices | InvoiceSpec | InvoiceRows | Spec→Rows |"
+LIST = "| list invoices | InvoiceQuery | InvoiceListResult | Query→Result |"
 
 
 def _checks(result: ValidationResult) -> set[str]:
@@ -66,10 +66,16 @@ FAILING = {
     "check 21": ((PORTAL_ROW, "| PortalClient | Client | | | InvoiceManager, Clock |"), (CLOCK_ROW, "| Clock | Utility | what time it is | I4 | none |"), (STORE, STORE + "\n| Clock | Time | now | | Instant | |"), ("| I4 | Raise on delivery: a delivery raises an invoice | vertical (B1) | | InvoiceManager, OrderAccess |", "| I4 | Raise on delivery: a delivery raises an invoice | vertical (B1) | | Clock, OrderAccess |")),
     "check 22, new service without operations": (("| InvoiceAccess | InvoiceStore " + STORE + "\n", ""), ("| InvoiceAccess | InvoiceStore " + FIND + "\n", "")),
     "check 22, operations on a referenced row": ((STORE, STORE + "\n| Clock | Time | now | | Instant | |"),),
-    "check 23, type pair the Layer doesn't allow": ((FIND, "| find_invoices | InvoiceSpec | InvoiceRows | Facts→Plan |"),),
-    "check 23, blank type pair on a Manager": ((RAISE, "| raise_invoice | DeliveryCommand | InvoiceResult | |"),),
-    "check 23, Spec with an Output": ((STORE, "| store_invoice | InvoiceSpec | InvoiceRows | Spec |"),),
-    "check 23, blank Output without Spec": ((FIND, "| find_invoices | InvoiceSpec | | Spec→Rows |"),),
+    "check 23, type pair the Layer doesn't allow": ((FIND, "| find invoices | InvoiceSpec | InvoiceRows | Facts→Plan |"),),
+    "check 23, blank type pair on a Manager": ((RAISE, "| raise invoice | DeliveryCommand | InvoiceResult | |"),),
+    "check 23, Spec with an Output": ((STORE, "| store invoice | InvoiceSpec | InvoiceRows | Spec |"),),
+    "check 23, blank Output without Spec": ((FIND, "| find invoices | InvoiceSpec | | Spec→Rows |"),),
+    "check 31, a capital": ((RAISE, RAISE.replace("raise", "Raise")),),
+    "check 31, an underscore": ((STORE, STORE.replace("store invoice", "store_invoice")),),
+    "check 31, a hyphen": ((FIND, FIND.replace("find invoices", "find-invoices")),),
+    "check 31, two spaces": ((FIND, FIND.replace("find invoices", "find  invoices")),),
+    "check 31, a word starting with a digit": ((FIND, FIND.replace("find invoices", "find 2invoices")),),
+    "check 31, a name on two contracts of one service": ((RAISE, RAISE + "\n| InvoiceManager | Billing " + RAISE),),
 }
 
 # check 21 generalizes check 9 to callers: an introducer moved after its callers' rows breaks both.
@@ -146,7 +152,7 @@ def test_several_defects_are_all_reported_in_check_order(make_document, validate
         (I3_TOUCHES, "| MobileClient, PortalClient |"),
         (I4_ORDER, I4_ORDER.replace("| I1 | 2 |", "| I1 | 1 |")),
         ("| vertical (B2) |", "| vertical (B9) |"),
-        (FIND, "| find_invoices | InvoiceSpec | | Spec→Rows |"),
+        (FIND, "| find invoices | InvoiceSpec | | Spec→Rows |"),
         (PORTAL_ROW, "| PortalClient | Client | | | InvoiceAccess |"),
     ))
 
@@ -156,7 +162,7 @@ def test_several_defects_are_all_reported_in_check_order(make_document, validate
         ("check 14", "I3"),
         ("check 15 (malformed Kind)", "I3"),
         ("check 20 (composition rules)", "PortalClient"),
-        ("check 23", "InvoiceAccess.find_invoices"),
+        ("check 23", "InvoiceAccess.find invoices"),
     ]
 
 
@@ -174,7 +180,7 @@ def test_fix_routes_document_defects_to_wayfinder(make_document, validate) -> No
 
 
 def _operations(count: int) -> str:
-    return "".join(f"\n| InvoiceAccess | InvoiceStore | file_invoice_{n} | InvoiceSpec | | Spec |" for n in range(count))
+    return "".join(f"\n| InvoiceAccess | InvoiceStore | file invoice v{n} | InvoiceSpec | | Spec |" for n in range(count))
 
 
 @pytest.mark.parametrize(("extra", "expected"), [
@@ -191,7 +197,7 @@ def test_operation_count_warns_at_12_and_again_at_20(extra, expected, make_docum
 
 
 def test_crud_verb_warns(make_document, validate) -> None:
-    result = validate(make_document((STORE, "| createInvoice | InvoiceSpec | | Spec |"), (FIND, "| get_invoices | InvoiceSpec | InvoiceRows | Spec→Rows |")))
+    result = validate(make_document((STORE, "| create invoice | InvoiceSpec | | Spec |"), (FIND, "| get invoices | InvoiceSpec | InvoiceRows | Spec→Rows |")))
 
     assert result.valid
     assert [line.split(" · ")[:2] for line in result.warnings] == [
@@ -201,7 +207,7 @@ def test_crud_verb_warns(make_document, validate) -> None:
 
 
 def test_manager_with_only_query_operations_warns_as_expendable(make_document, validate) -> None:
-    result = validate(make_document((RAISE, "| find_raised | InvoiceQuery | InvoiceResult | Query→Result |")))
+    result = validate(make_document((RAISE, "| find raised | InvoiceQuery | InvoiceResult | Query→Result |")))
 
     assert result.valid
     assert [line.split(" · ")[:2] for line in result.warnings] == [["warning (expendable Manager)", "InvoiceManager"]]
@@ -211,7 +217,7 @@ def test_warnings_reach_the_report_without_blocking(make_document, make_fake_squ
     from design_to_board_manager import build_manager
 
     make_fake_squadra({})
-    result = build_manager().dry_run(str(make_document((STORE, "| createInvoice | InvoiceSpec | | Spec |"))), 1)
+    result = build_manager().dry_run(str(make_document((STORE, "| create invoice | InvoiceSpec | | Spec |"))), 1)
 
     assert result.failures == ()
     assert result.notes[0].startswith("warning (CRUD verb) · InvoiceAccess · ")
@@ -219,7 +225,7 @@ def test_warnings_reach_the_report_without_blocking(make_document, make_fake_squ
 
 def test_check_22_reports_contracts_only_services_in_table_order(make_document, validate) -> None:
     result = validate(make_document(
-        (STORE, STORE + "\n| Zeta | Z | settle_z | ZSpec | | |\n| Alpha | A | settle_a | ASpec | | |"),
+        (STORE, STORE + "\n| Zeta | Z | settle z | ZSpec | | |\n| Alpha | A | settle a | ASpec | | |"),
         (CLOCK_ROW, CLOCK_ROW + "\n| Zeta | Utility | | | |\n| Alpha | Utility | | | |"),
     ))
 
@@ -242,3 +248,16 @@ def test_crud_verb_warns_whatever_the_case(name, make_document, validate) -> Non
 @pytest.mark.parametrize("name", ["GETTERInvoice", "settle_invoice", "Updater"])
 def test_crud_verb_ignores_words_that_only_start_like_one(name, make_document, validate) -> None:
     assert validate(make_document((STORE, f"| {name} | InvoiceSpec | | Spec |"))).warnings == ()
+
+
+def test_check_31_allows_digits_after_a_word_s_first_letter(make_document, validate) -> None:
+    """T2-D21 (6): `capture co2` is a legal operation name; the target language is plumb's concern."""
+    assert validate(make_document((FIND, FIND.replace("find invoices", "capture co2 v2")))).valid
+
+
+def test_check_31_names_both_contracts_of_a_repeated_operation(make_document, validate) -> None:
+    result = validate(make_document(*FAILING["check 31, a name on two contracts of one service"]))
+
+    assert [(f.row, f.reason) for f in result.failures] == [
+        ("InvoiceManager.raise invoice", "is on `Invoicing`, `Billing`; operation names are unique per service"),
+    ]

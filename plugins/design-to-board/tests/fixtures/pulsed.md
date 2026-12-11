@@ -40,11 +40,11 @@ Invoices go out priced, reminders follow, and customers can see their invoices.
 |---------|----------|-----------|-------|--------|-----------|
 | Clock | Time | now | | Instant | |
 | AuditLog | Audit | record | AuditLine | Receipt | |
-| InvoiceAccess | InvoiceStore | store_invoice | InvoiceSpec | | Spec |
-| InvoiceAccess | InvoiceStore | find_invoices | InvoiceSpec | InvoiceRows | Spec→Rows |
+| InvoiceAccess | InvoiceStore | store invoice | InvoiceSpec | | Spec |
+| InvoiceAccess | InvoiceStore | find invoices | InvoiceSpec | InvoiceRows | Spec→Rows |
 | PricingEngine | Pricing | price | InvoiceFacts | PricePlan | Facts→Plan |
-| InvoiceManager | Invoicing | raise_invoice | DeliveryCommand | InvoiceResult | Command→Result |
-| ReminderManager | Reminding | send_reminders | ReminderCommand | ReminderResult | Command→Result |
+| InvoiceManager | Invoicing | raise invoice | DeliveryCommand | InvoiceResult | Command→Result |
+| ReminderManager | Reminding | send reminders | ReminderCommand | ReminderResult | Command→Result |
 
 ## Increments
 

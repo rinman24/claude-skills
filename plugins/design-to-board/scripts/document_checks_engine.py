@@ -1,4 +1,4 @@
-"""DESIGN-FORMAT's checks 5–29 on a read document, and its warnings. Pure; every failure is collected (DB-D6).
+"""DESIGN-FORMAT's checks 5–29 and 31 on a read document, and its warnings. Pure; every failure is collected (DB-D6).
 
 Checks 5 and 7–14 judge live rows, except where a check is about withdrawn rows.
 The pulse checks 24–29 judge live pulsed rows: not on the proving path and not
@@ -48,6 +48,9 @@ CRUD_VERBS = frozenset({"create", "read", "update", "delete", "insert", "upsert"
 # The leading word: an all-caps run before a capitalised word, `_`, a digit or the end (`GETInvoice`, `UPDATE_ORDER`),
 # else a letter and its lower-case run (`createInvoice`, `Create`).
 FIRST_WORD = re.compile(r"[A-Z]+(?=[A-Z][a-z]|_|\d|$)|[A-Za-z][a-z]*")
+# An operation name (check 31, T2-D21 (6)): words of a lowercase ASCII letter then lowercase letters or digits,
+# separated by single spaces. It maps one-to-one to an identifier and back; the target language is plumb's concern.
+OPERATION_NAME = re.compile(r"[a-z][a-z0-9]*(?: [a-z][a-z0-9]*)*")
 
 EXECUTION_COMPLEXITY_LIMIT = 12
 MANAGER_LIMIT = 3
@@ -87,7 +90,7 @@ class DocumentChecksEngine:
         return failures
 
     def check_document(self, document: DesignDocument) -> list[Failure]:
-        """Checks 5 and 7–29, in check order, rows in table order."""
+        """Checks 5, 7–29 and 31, in check order, rows in table order."""
         rows = {row.id: row for row in document.increments}
         live = [row for row in document.increments if row.live]
         reach = _reachability(rows)
@@ -111,6 +114,7 @@ class DocumentChecksEngine:
         failures += self._check_22(document)
         failures += self._check_23(document, services)
         failures += _PulseChecks(document, services, live).failures()
+        failures += self._check_31(document)
         return failures
 
     def _check_5(self, live: list[IncrementRow], services: dict[str, Service]) -> list[Failure]:
@@ -274,6 +278,22 @@ class DocumentChecksEngine:
             if (operation.type_pair == TypePair.SPEC) != (not operation.output):
                 reason = "Output must be blank for a Spec write" if operation.output else "Output is blank, which only a Spec write allows"
                 failures.append(_failure(23, where, reason))
+        return failures
+
+    def _check_31(self, document: DesignDocument) -> list[Failure]:
+        """Each operation's name has the format's shape, and is unique per service (T2-D21 (5): one class per service)."""
+        failures: list[Failure] = []
+        contracts: dict[tuple[str, str], list[str]] = defaultdict(list)
+        for operation in document.operations:
+            where = f"{operation.service}.{operation.operation}"
+            if not OPERATION_NAME.fullmatch(operation.operation):
+                failures.append(_failure(31, where, "isn't lowercase ASCII words (a letter, then letters or digits) "
+                                                    "separated by single spaces"))
+            contracts[(operation.service, operation.operation)].append(operation.contract)
+        for (service, name), on in contracts.items():
+            if len(on) > 1:
+                listed = ", ".join(f"`{contract}`" for contract in on)
+                failures.append(_failure(31, f"{service}.{name}", f"is on {listed}; operation names are unique per service"))
         return failures
 
     def _check_7(self, increments: tuple[IncrementRow, ...]) -> list[Failure]:

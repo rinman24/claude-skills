@@ -90,6 +90,8 @@ changed: []
   | Utility, Client | blank |
 
   Operations read as business verbs, not CRUD. Operation count is per contract: the guideline is 3–5, and `design-to-board` warns at 12 to 19 operations and again at 20 or more, never fails. It also warns on a CRUD verb in an operation name, and when every operation on a Manager's contracts is `Query→Result`: a Manager with no state change to sequence is probably expendable, a pass-through to its ResourceAccess.
+
+  An operation name is one or more words separated by single spaces. Each word is a lowercase ASCII letter followed by lowercase letters or digits. There is no leading or trailing space and no other character: no capitals, hyphens, apostrophes or punctuation. Operation names are unique within a service. So an operation name maps one-to-one to an identifier and back, and a consumer can report what it built in the document's own words. A hyphen in a settled term is written as a space in an operation name (`Import-direction check` is `import direction check`).
 - **Increments**: the map's Increments table, with `Decided by` as `scratch:` refs. Kind is `vertical (B<n>)`, `foundation → I<n>, …`, or blank (an increment with neither attribute), as squadra's glossary defines them. A foundation names rows in this table only; a map enables another map's increment through that increment's `Depends on: <map>:<ID>`. `Pulse` is described in [Pulses](#pulses). `Touches` holds service names only, each with a declaring row in Services. `Depends on` holds increment IDs, or `<map>:<ID>` for an increment in another map. `Order` puts the critical path first.
 - **Rules and planning assumptions**: rule lines (the integration rule above) apart from resource lines. A line belongs here only if changing it would make Rich revise the map. Every document carries the three `Rule:` lines above as written: the integration rule, the Engine→ResourceAccess rule (DB-D20) and the build-by-layers rule (DB-D21). A map with a proving path adds its `Proving path:` line.
 
@@ -136,7 +138,7 @@ From the map:
 1. No ticket on the map is `open` or `in progress`, and Fog is empty.
 2. Every behaviour has a vertical increment, and every vertical increment names a behaviour.
 3. Every `Decided by` ref appears in Decisions.
-4. Every increment, operation and Engine is named in settled terms: run domain-modeling's `Lookup` on the terms in each increment name and behaviour, each operation in Contracts, and each Engine's name in Services, in the context the destination belongs to (the `GLOSSARY-MAP.md` context whose description covers it). A `rejected-form` hit fails. A term with no row is a plain word and passes; only a `GLOSSARY-SETTLED.md` row can fail this check. If no listed context covers the destination, no row applies: say so and pass.
+4. Every increment, operation and Engine is named in settled terms: run domain-modeling's `Lookup` on the terms in each increment name and behaviour, each operation in Contracts, and each Engine's name in Services, in the context the destination belongs to (the `GLOSSARY-MAP.md` context whose description covers it). A `rejected-form` hit fails. A term with no row is a plain word and passes; only a `GLOSSARY-SETTLED.md` row can fail this check. If no listed context covers the destination, no row applies: say so and pass. Before comparing, read every hyphen as a space in both the settled forms (Term and Rejected) and the text being checked. If two rows in the context then read the same, the check fails: the vocabulary is ambiguous.
 5. Both limits hold; if either fails, the map is split per subsystem instead of published. (a) The execution complexity of the map's live rows, proving-path rows included and withdrawn rows excluded, is at most 12 ([Pulses](#pulses)). (b) The map's live rows touch at most three Managers (counted from their `Touches`, which list every Manager a live increment creates; withdrawn rows excluded: being a declaring row is about the document's truth, the limits about the work planned).
 
 The translator's validation list (it fails loudly back to wayfinder if any of these fails, so wayfinder checks them first):
@@ -181,3 +183,7 @@ Pulses (skipping the proving path's rows and rows published under version 1):
 From the previous revision (wayfinder only; the translator doesn't run it):
 
 30. From revision 2 on, for every declaring row in the previous revision's Services table: a blank `Introduced in` stays blank; a non-blank one is unchanged or names a row whose `Published` cell is `r<N>` (first published in this revision) and that lists the service in its `Touches`; the service still has a declaring row; and if it is stranded, its `Calls` names no service its previous `Calls` didn't.
+
+Operation names (the translator runs it, like checks 6–29):
+
+31. Every operation in Contracts is named as [Sections](#sections) says: words of a lowercase ASCII letter then lowercase letters or digits, separated by single spaces; and no two Contracts rows of one service have the same operation.
