@@ -325,6 +325,19 @@ End:
 - [ ] Eric's item 7 (2026-12-10): "Edge rule" ships in `v0.3.0` before T2-gloss
   defines it. Merge T2-gloss before the tag, or right after it with nothing
   between.
+- [ ] Juval's 12-06 blocking question 2, still open (board-knowledge
+  `sessions/2026-12-06-juval-github-app-host-switching.md`; squadra SQ13
+  (c2), N48): can a single squadra process that calls `gh` or pushes stay
+  alive longer than an hour (an installation token's life), with its
+  environment captured at start? It decides whether squadra's App-minted
+  Utility (SQ13 (c2)) must land before T2-r5 runs unattended, or a per-tick
+  refresher outside squadra is enough until after it. Answer it from
+  squadra's code first: how long one tick (oneshot per tick, N47), each
+  `squadra board` call and any host-side push can run, and whether any of
+  them holds GitHub credentials across a wait it doesn't bound. Record the
+  finding in squadra's SQ13 row and the 12-06 session's Choice. `/ask-juval`
+  only if the code doesn't settle it. Added 2026-12-11 (Rich, after the
+  squadra ledger sync).
 
 ## Work items
 
