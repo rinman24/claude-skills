@@ -59,9 +59,13 @@ claude-skills/
 
 ```bash
 which claude python3 gh uv
-squadra board --help          # squadra with the board verbs (SQ4 or later)
+squadra board --help          # squadra with all five board verbs (SQ8 or later: `scope` is SQ5e, `partial-items` SQ8)
 gh auth status                # GitHub provider: gh's own auth, `project` scope
 ```
+
+Once squadra SQ13 lands (squadra ledger N48), `squadra board` never uses `gh`'s
+own login: it runs under the fleet credential configured on the host, and
+refuses with none configured.
 
 `squadra` isn't a plugin dependency; install it as a uv tool from the commit you
 want (a local clone may be behind `origin/main`):
@@ -71,9 +75,10 @@ uv tool install "git+https://github.com/rinman24/squadra@<sha>"
 ```
 
 The target repo needs a `squadra.toml` that passes squadra's own check. For a
-GitHub board, scaffold it and pass `--provider github` to the check too (the
-flag defaults to `ado` and outranks the file; the check also rewrites the two
-skill templates, so delete them if you don't want them):
+GitHub board, scaffold it, then check it. Since squadra SQ6 (PR #56) the check
+reads the provider from `squadra.toml` when `--provider` isn't passed. The check
+also writes the two skill templates when they are missing (it never overwrites
+them without `--force`); squadra row SQ15 makes the check write nothing:
 
 ```bash
 cd <target repo>
