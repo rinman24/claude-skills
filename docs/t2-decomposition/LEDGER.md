@@ -382,8 +382,10 @@ End:
   pytest: `generate import linter contract` passes before and fails `rejected-form(→ Import rule)`
   after; `run import direction check` passes both; no two rows collide. If check 4 must be code,
   that is a new unit (a glossary access in some service).
-- [ ] Check plumb's fixture document against check 31 (no local clone here). Its operations must
-  be lowercase words with single spaces before plumb runs on a cleared document.
+- [x] Check plumb's fixture document against check 31. Done 2026-12-11 on plumb `main`
+  (`78b4b5e`), `tests/fixtures/target/docs/design/skeleton.md`: five operations, all legal;
+  `place an order` is on two services (OrderingManager, Console), which check 31 allows. The
+  real reader and engine: no reader failures, check 31 and every other check pass.
 - [ ] Eric's adjacent gap (2026-12-09, outside T2-opname): check 4 on one-word Engine names
   (`PricingEngine` vs a settled "Pricing engine").
 
