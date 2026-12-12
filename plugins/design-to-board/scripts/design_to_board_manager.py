@@ -58,7 +58,7 @@ class DesignToBoardManager:
         self._reconcile = reconcile
 
     def validate(self, path: str) -> ValidationResult:
-        """Read the document at `path` and run checks 5–29; every failure is collected, warnings beside them."""
+        """Read the document at `path` and run checks 5–29 and 31; every failure is collected, warnings beside them."""
         text = self._document_access.read_text(path)
         if text is None:
             return ValidationResult(None, (Failure("input", path, "no readable file at this path", INPUT_FIX),))

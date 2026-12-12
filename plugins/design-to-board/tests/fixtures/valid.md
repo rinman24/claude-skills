@@ -34,10 +34,10 @@ Invoices go out on delivery, and customers can see them.
 
 | Service | Contract | Operation | Input | Output | Type pair |
 |---------|----------|-----------|-------|--------|-----------|
-| InvoiceManager | Invoicing | raise_invoice | DeliveryCommand | InvoiceResult | Command→Result |
-| InvoiceManager | Invoicing | list_invoices | InvoiceQuery | InvoiceListResult | Query→Result |
-| InvoiceAccess | InvoiceStore | store_invoice | InvoiceSpec | | Spec |
-| InvoiceAccess | InvoiceStore | find_invoices | InvoiceSpec | InvoiceRows | Spec→Rows |
+| InvoiceManager | Invoicing | raise invoice | DeliveryCommand | InvoiceResult | Command→Result |
+| InvoiceManager | Invoicing | list invoices | InvoiceQuery | InvoiceListResult | Query→Result |
+| InvoiceAccess | InvoiceStore | store invoice | InvoiceSpec | | Spec |
+| InvoiceAccess | InvoiceStore | find invoices | InvoiceSpec | InvoiceRows | Spec→Rows |
 
 ## Increments
 

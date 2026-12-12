@@ -33,8 +33,8 @@ GRAMMAR = {
     "Calls entry with a bad mark": (("| I1 | InvoiceAccess, OrderAccess, Clock |", "| I1 | InvoiceAccess, OrderAccess (async), Clock |"),),
     "Calls names a callee twice": (("| I1 | InvoiceAccess, OrderAccess, Clock |", "| I1 | InvoiceAccess, OrderAccess, InvoiceAccess |"),),
     "unknown type pair": (("| InvoiceRows | Spec→Rows |", "| InvoiceRows | Spec→Plan |"),),
-    "Contracts row without an operation": (("| find_invoices |", "| |"),),
-    "repeated operation": (("| find_invoices |", "| store_invoice |"), ("| InvoiceRows | Spec→Rows |", "| | Spec |")),
+    "Contracts row without an operation": (("| find invoices |", "| |"),),
+    "repeated operation": (("| find invoices |", "| store invoice |"), ("| InvoiceRows | Spec→Rows |", "| | Spec |")),
     "v2-from not after revision 1": (("revision: 2", "revision: 2\nv2-from: 1"),),
     "v2-from after the revision": (("revision: 2", "revision: 2\nv2-from: 3"),),
     "Proving path without IDs": (("- Proving path: invoicing, I1–I4", "- Proving path: invoicing"),),
@@ -53,7 +53,7 @@ def test_v2_fields_are_read(make_document, read_document) -> None:
     assert document.services[1].calls == ()
     assert document.services[4].calls is None
     assert [(op.operation, op.type_pair, op.output) for op in document.operations[2:]] == [
-        ("store_invoice", "Spec", ""), ("find_invoices", "Spec→Rows", "InvoiceRows"),
+        ("store invoice", "Spec", ""), ("find invoices", "Spec→Rows", "InvoiceRows"),
     ]
     assert {row.pulse for row in document.increments} == {""}
 

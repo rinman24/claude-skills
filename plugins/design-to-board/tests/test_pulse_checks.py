@@ -15,7 +15,7 @@ I14_ROW = "| I14 | Invoice list: customers list their invoices | vertical (B2) |
 ORDER_ROW = "| OrderAccess | ResourceAccess | | | none |"
 PRICING_ROW = "| PricingEngine | Engine | how a price is set | I7 | InvoiceAccess, Clock |"
 REMINDER_ROW = "| ReminderManager | Manager | when a reminder goes out | I10 | InvoiceAccess, Clock |"
-REMINDING = "| ReminderManager | Reminding | send_reminders | ReminderCommand | ReminderResult | Command→Result |"
+REMINDING = "| ReminderManager | Reminding | send reminders | ReminderCommand | ReminderResult | Command→Result |"
 DECIDED = "scratch:wayfinder/billing/05-layers.md"
 
 
