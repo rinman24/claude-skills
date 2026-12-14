@@ -474,3 +474,7 @@ design-to-board (`docs/design-to-board/LESSONS-LEARNED.md`) still apply.
 - **Read the format before the handoff's summary.** The handoff said "hits on
   `settled` and `reopened` rows"; SETTLED-FORMAT's Lookup gives `reopened`, not
   `rejected-form`, for a reopened row. The script follows the format.
+- **Test each kind of input once, not only the kinds the examples use.** The
+  script had no Engine-name test, and an Engine name could never hit: it was
+  read as one word (`pricingengine`). Juval found it by reading the regex, not
+  a test. An input with its own encoding needs its own decoder and its own test.
