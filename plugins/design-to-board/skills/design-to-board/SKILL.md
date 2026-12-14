@@ -24,10 +24,12 @@ refuses. With `--dry-run` it prints the plan and writes nothing.
 
 ## Run
 
-Pass the user's arguments verbatim:
+Pass the user's arguments verbatim. The script needs Python 3.11 or later, so
+run it through `uv`, which finds one (or downloads it on the first run); the
+system `python3` can be older (3.9 on macOS):
 
 ```bash
-python3 -B "${CLAUDE_PLUGIN_ROOT}/scripts/design_to_board.py" $ARGUMENTS
+uv run --no-project --python '>=3.11' python -B "${CLAUDE_PLUGIN_ROOT}/scripts/design_to_board.py" $ARGUMENTS
 ```
 
 Relay the script's output to the user as it is, then stop.
@@ -47,7 +49,13 @@ Relay the script's output to the user as it is, then stop.
   for the board, wait for or stop a
   run, transcribe another map first, or repair the board (or a partial item
   squadra would refuse to finish) in squadra. Notes may follow; relay them too.
-- Exit 2: the arguments were wrong (usage). Relay the usage message.
+- Exit 2: the arguments were wrong (usage), or the Python is older than
+  3.11, or `uv` could not get a Python 3.11 or later (its message starts
+  with `error:`, e.g. no interpreter found and no download allowed or
+  possible). Relay the message; for uv's, tell the user to install one
+  (`uv python install 3.11`) and run again.
+- Exit 127 (`command not found: uv`): nothing ran. Tell the user that
+  design-to-board needs `uv` (https://docs.astral.sh/uv/).
 - Exit 3: stopped partway. squadra refused or failed one write; the report
   names it (`write · step · reason · fix`), the writes done and the writes
   remaining. Relay all of it. The user re-runs design-to-board with the same

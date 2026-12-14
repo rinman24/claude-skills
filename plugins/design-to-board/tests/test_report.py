@@ -1,4 +1,7 @@
 import os
+import re
+import shlex
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -13,6 +16,7 @@ from reconcile_engine import NOTE
 
 SCRIPT = Path(__file__).resolve().parent.parent / "scripts" / "design_to_board.py"
 GOLDEN = Path(__file__).resolve().parent / "fixtures" / "billing-r2.plan"
+SKILL = Path(__file__).resolve().parent.parent / "skills" / "design-to-board" / "SKILL.md"
 # DB-D16's note for the fixture's I2 (`r1, withdrawn r2`), delivered as item 102.
 NOTE_I2 = (
     f"{NOTE} · I2 · billing:I2 (item 102) is delivered and its row is withdrawn in r2; withdrawing a row never undoes "
@@ -137,3 +141,60 @@ def test_missing_file_fails_and_writes_nothing(tmp_path: Path) -> None:
 
     assert completed.returncode == 1
     assert "input · " in completed.stdout
+
+
+def _skill_command(*args: str) -> list[str]:
+    """The SKILL's Run line, as the SKILL names it, with the plugin root and the arguments filled in."""
+    block = re.search(r"## Run\n.*?```bash\n(.+?)\n```", SKILL.read_text(encoding="utf-8"), re.DOTALL)
+    assert block, "SKILL.md has no bash block under ## Run"
+    words = shlex.split(block.group(1).replace("${CLAUDE_PLUGIN_ROOT}", str(SCRIPT.parent.parent)))
+    assert words[-1] == "$ARGUMENTS"
+    return [*words[:-1], *args]
+
+
+def _python_older_than_3_11() -> str | None:
+    if shutil.which("uv") is None:
+        return None
+    found = subprocess.run(["uv", "python", "find", "<3.11"], capture_output=True, text=True)
+    return found.stdout.strip() if found.returncode == 0 and found.stdout.strip() else None
+
+
+def _assert_skill_run_line_prints_the_golden_plan(path: Path) -> None:
+    completed = subprocess.run(_skill_command(str(path), "--dry-run"), capture_output=True, text=True)
+
+    assert completed.returncode == 0, completed.stderr
+    assert completed.stdout == GOLDEN.read_text(encoding="utf-8")
+
+
+@pytest.mark.skipif(shutil.which("uv") is None, reason="the SKILL runs design-to-board through uv")
+def test_skill_run_line_prints_the_golden_plan(make_document, make_fake_squadra, default_r2_board) -> None:
+    """Run the script with the interpreter the SKILL names (T2-cmp lesson), not this test's interpreter."""
+    make_fake_squadra(default_r2_board)
+
+    _assert_skill_run_line_prints_the_golden_plan(make_document())
+
+
+@pytest.mark.skipif(_python_older_than_3_11() is None, reason="no Python older than 3.11 on this machine")
+def test_skill_run_line_works_with_an_old_python_first_on_path(
+    make_document, make_fake_squadra, default_r2_board, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A Python older than 3.11 goes first on PATH as `python3` and `python`, as on macOS, so only a Run line that
+    pins 3.11+ passes. Where no such Python exists, this test is skipped and the pin is not proved."""
+    make_fake_squadra(default_r2_board)
+    shadow = tmp_path / "old-python-bin"
+    shadow.mkdir()
+    for name in ("python3", "python"):
+        (shadow / name).symlink_to(_python_older_than_3_11())
+    monkeypatch.setenv("PATH", f"{shadow}{os.pathsep}{os.environ['PATH']}")
+
+    _assert_skill_run_line_prints_the_golden_plan(make_document())
+
+
+@pytest.mark.skipif(_python_older_than_3_11() is None, reason="no Python older than 3.11 on this machine")
+def test_python_older_than_3_11_stops_with_a_message_and_exit_2() -> None:
+    completed = subprocess.run([_python_older_than_3_11(), "-B", str(SCRIPT), "--help"], capture_output=True, text=True)
+
+    assert completed.returncode == 2
+    assert "design-to-board needs Python 3.11 or later" in completed.stderr
+    assert f"python -B {SCRIPT} ..." in completed.stderr  # the command can be pasted as it is
+    assert "Traceback" not in completed.stderr
