@@ -25,7 +25,7 @@ def test_import_direction_check_passes(default_settled_path: Path) -> None:
     lines, code = run(SERVICE_DECOMPOSITION, default_settled_path, ["run import direction check"])
 
     assert code == EXIT_PASS
-    assert lines[-1] == "Check 4: pass (0 hits, 0 collisions)"
+    assert lines[-1] == "Check 4: pass (0 hits, 0 collisions, 0 bad Engine names)"
 
 
 def test_repo_glossary_has_no_collision_in_any_context(default_settled_path: Path) -> None:
@@ -156,6 +156,54 @@ def test_unknown_status_is_bad_input(make_settled: Callable[..., Path]) -> None:
     assert "the status 'agreed'" in lines[0]
 
 
+# Engine names (T2-D26).
+
+
+def test_engine_name_is_read_as_words(make_settled: Callable[..., Path]) -> None:
+    path = make_settled(("Pricing", "Costing", "Svc", "settled"))
+
+    lines, code = run("Svc", path, [], engines=("CostingEngine",))
+
+    assert code == EXIT_FAIL
+    assert 'rejected-form(→ Pricing): "Costing" in "CostingEngine"' in lines
+
+
+def test_engine_suffix_alone_is_not_a_hit(make_settled: Callable[..., Path]) -> None:
+    path = make_settled(("Genset", "Engine", "Generation", "settled"))
+
+    _, code = run("Generation", path, [], engines=("PricingEngine",))
+
+    assert code == EXIT_PASS
+
+
+def test_rejected_form_spanning_prefix_and_suffix_hits(make_settled: Callable[..., Path]) -> None:
+    path = make_settled(("Policy", "Rules engine", "Svc", "settled"))
+
+    lines, code = run("Svc", path, [], engines=("RulesEngine",))
+
+    assert code == EXIT_FAIL
+    assert 'rejected-form(→ Policy): "Rules engine" in "RulesEngine"' in lines
+
+
+def test_engine_name_that_breaks_the_rule_fails(make_settled: Callable[..., Path]) -> None:
+    path = make_settled(("Contract", "API", "Svc", "settled"))
+
+    lines, code = run("Svc", path, [], engines=("APIEngine", "Pricing_Engine", "PricingManager", "Engine"))
+
+    assert code == EXIT_FAIL
+    for name in ("APIEngine", "Pricing_Engine", "PricingManager", "Engine"):
+        assert f'engine-name: "{name}" breaks the Engine-name rule (CapWords words, the last one Engine)' in lines
+
+
+def test_engine_in_prose_is_not_masked(make_settled: Callable[..., Path]) -> None:
+    path = make_settled(("Genset", "Engine", "Generation", "settled"))
+
+    lines, code = run("Generation", path, ["trip the engine on low oil pressure"])
+
+    assert code == EXIT_FAIL
+    assert 'rejected-form(→ Genset): "Engine" in "trip the engine on low oil pressure"' in lines
+
+
 # Collisions.
 
 
@@ -229,3 +277,20 @@ def test_command_line_runs_on_path_python3_and_reads_stdin(make_settled: Callabl
 
     assert result.returncode == EXIT_FAIL
     assert 'rejected-form(→ Order): "Purchase" in "record purchase"' in result.stdout
+
+
+def test_command_line_takes_engine_names(make_settled: Callable[..., Path]) -> None:
+    path = make_settled(("Pricing", "Costing", "Svc", "settled"))
+    script = Path(__file__).resolve().parent.parent / "scripts" / "settled_terms_check.py"
+
+    result = subprocess.run(
+        [shutil.which("python3") or "python3", "-B", str(script), "--context", "Svc", "--settled", str(path),
+         "--engine", "CostingEngine", "--engine", "PricingEngine"],
+        input="",
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+    assert result.returncode == EXIT_FAIL, result.stderr
+    assert 'rejected-form(→ Pricing): "Costing" in "CostingEngine"' in result.stdout
