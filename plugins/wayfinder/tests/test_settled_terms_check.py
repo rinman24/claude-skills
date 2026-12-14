@@ -55,7 +55,7 @@ def test_hyphen_in_text_reads_as_space(make_settled: Callable[..., Path]) -> Non
 def test_rejected_form_matches_whole_words_only(make_settled: Callable[..., Path]) -> None:
     path = make_settled(("Order", "API", "Sales", "settled"))
 
-    _, code = run("Sales", path, ["rapid order intake", "apis"])
+    _, code = run("Sales", path, ["rapid order intake", "apiary"])
 
     assert code == EXIT_PASS
 
@@ -89,13 +89,71 @@ def test_reopened_row_reports_but_passes(make_settled: Callable[..., Path]) -> N
     assert 'reopened(Module): "Unit" in "swap unit"' in lines
 
 
-def test_no_rows_in_context_passes_and_says_so(make_settled: Callable[..., Path]) -> None:
+def test_context_no_row_carries_is_bad_input(make_settled: Callable[..., Path]) -> None:
     path = make_settled(("Order", "Purchase", "Sales", "settled"))
 
-    lines, code = run("Nowhere", path, ["record purchase"])
+    lines, code = run("Sails", path, ["record purchase"])
+
+    assert code == EXIT_BAD_INPUT
+    assert "no row carries the context 'Sails'" in lines[0]
+
+
+def test_context_with_only_history_rows_passes_and_says_so(make_settled: Callable[..., Path]) -> None:
+    path = make_settled(("Order", "Purchase", "Sales", "withdrawn"))
+
+    lines, code = run("Sales", path, ["record purchase"])
 
     assert code == EXIT_PASS
-    assert "No settled or reopened row in this context: no row applies." in lines
+    assert "No settled or reopened row in this context (only superseded or withdrawn): no row applies." in lines
+
+
+def test_context_reads_hyphens_as_spaces(make_settled: Callable[..., Path]) -> None:
+    path = make_settled(("Transcribe", "Publish, Sync", "design-to-board", "settled"))
+
+    _, code = run("design to board", path, ["sync the board"])
+
+    assert code == EXIT_FAIL
+
+
+def test_plural_of_rejected_form_hits(make_settled: Callable[..., Path]) -> None:
+    path = make_settled(("Pulse", "Wave", "Wayfinder", "settled"), ("Call edge", "Dependency", "Wayfinder", "settled"))
+
+    lines, code = run("Wayfinder", path, ["plan waves", "check dependencies"])
+
+    assert code == EXIT_FAIL
+    assert 'rejected-form(→ Pulse): "Wave" in "plan waves"' in lines
+    assert 'rejected-form(→ Call edge): "Dependency" in "check dependencies"' in lines
+
+
+def test_rejected_form_inside_a_longer_settled_term_is_that_term(make_settled: Callable[..., Path]) -> None:
+    path = make_settled(
+        ("Pulse milestone", "Gate, Milestone", "Wayfinder", "settled"),
+        ("Pulse", "Phase", "Wayfinder", "settled"),
+    )
+
+    _, passing = run("Wayfinder", path, ["close pulse 1 with its pulse milestones"])
+    lines, failing = run("Wayfinder", path, ["close pulse 1 with its milestone"])
+
+    assert passing == EXIT_PASS
+    assert failing == EXIT_FAIL
+    assert 'rejected-form(→ Pulse milestone): "Milestone" in "close pulse 1 with its milestone"' in lines
+
+
+def test_status_is_read_case_insensitively(make_settled: Callable[..., Path]) -> None:
+    path = make_settled(("Order", "Purchase", "Sales", "`Settled`"))
+
+    _, code = run("Sales", path, ["record purchase"])
+
+    assert code == EXIT_FAIL
+
+
+def test_unknown_status_is_bad_input(make_settled: Callable[..., Path]) -> None:
+    path = make_settled(("Order", "Purchase", "Sales", "agreed"))
+
+    lines, code = run("Sales", path, [])
+
+    assert code == EXIT_BAD_INPUT
+    assert "the status 'agreed'" in lines[0]
 
 
 # Collisions.

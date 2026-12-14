@@ -1,6 +1,8 @@
 """Check 4's comparison (DESIGN-FORMAT, "From the map"; T2-D25): given a context the model chose, the
 `GLOSSARY-SETTLED.md` rows of that context and the texts to check, report every `rejected-form(→ term)` hit and every
-collision in the vocabulary. Hyphens read as spaces and case is ignored, in the settled forms and in the texts.
+collision in the vocabulary. Hyphens read as spaces and case is ignored, in the settled forms and in the texts. A form
+matches as whole words, its last word singular or plural; a Rejected form inside a longer settled Term in the text
+(`milestone` in `pulse milestone`) is that Term, not a hit.
 
 Rows are read as domain-modeling's Lookup reads them: only `settled` and `reopened` rows. A hit on a `settled` row's
 Rejected form fails; a hit on a `reopened` row's is reported as `reopened` and passes (the question is open). Choosing
@@ -9,7 +11,8 @@ the context stays with the model.
     python3 -B settled_terms_check.py --context "Service decomposition" --settled GLOSSARY-SETTLED.md TEXT [TEXT ...]
 
 With no TEXT, the texts are read from stdin, one per line. Exit 0: pass. Exit 1: a hit or a collision. Exit 2: bad
-input (no settled table, an unknown column layout, a missing file).
+input (a missing file, no settled table, a row with the wrong cell count or an unknown status, a context no row
+carries, no texts on a terminal).
 """
 
 from __future__ import annotations
@@ -26,6 +29,7 @@ EXIT_BAD_INPUT = 2
 
 HEADER = ("Term", "Rejected", "Context", "Ruling", "Status", "Settled", "Ref")
 READ_STATUSES = ("settled", "reopened")
+STATUSES = (*READ_STATUSES, "superseded", "withdrawn")
 
 
 class BadInput(Exception):
@@ -68,12 +72,14 @@ def _forms(cell: str) -> tuple[str, ...]:
 
 
 def read_rows(settled_text: str, context: str) -> list[Row]:
-    """The `settled` and `reopened` rows of `context` (case-insensitive), in file order."""
+    """The `settled` and `reopened` rows of `context`, in file order. Contexts compare as forms do (`normalize`). A
+    context that no row carries, of any status, is bad input: most likely a misspelling, and never a silent pass."""
     lines = settled_text.splitlines()
     start = next((i for i, line in enumerate(lines) if tuple(_cells(line)) == HEADER), None)
     if start is None:
         raise BadInput(f"no settled table with the header | {' | '.join(HEADER)} |")
     rows = []
+    carried = False
     for line in lines[start + 2 :]:
         if not line.lstrip().startswith("|"):
             break
@@ -81,24 +87,44 @@ def read_rows(settled_text: str, context: str) -> list[Row]:
         if len(cells) != len(HEADER):
             raise BadInput(f"a row has {len(cells)} cells, not {len(HEADER)}: {line.strip()}")
         term, rejected, row_context, _ruling, status = cells[:5]
-        if row_context.casefold() == context.casefold() and status in READ_STATUSES:
+        status = status.strip("` ").casefold()
+        if status not in STATUSES:
+            raise BadInput(f"a row has the status {status!r}, not one of {', '.join(STATUSES)}: {line.strip()}")
+        if normalize(row_context) != normalize(context):
+            continue
+        carried = True
+        if status in READ_STATUSES:
             rows.append(Row(terms=_forms(term), rejected=_forms(rejected), status=status))
+    if not carried:
+        raise BadInput(
+            f"no row carries the context {context!r}. Check its spelling against GLOSSARY-MAP.md. A listed context "
+            "with no row has nothing to check: say so and pass without this script"
+        )
     return rows
 
 
-def _contains(text: str, form: str) -> bool:
-    """`form` occurs in `text` as whole words; both are already normalized."""
-    return re.search(rf"(?<![a-z0-9]){re.escape(form)}(?![a-z0-9])", text) is not None
+def _spans(text: str, form: str) -> list[tuple[int, int]]:
+    """Where `form` occurs in `text` as whole words, its last word singular or plural (`wave`/`waves`,
+    `dependency`/`dependencies`). Both are already normalized."""
+    stem = rf"{re.escape(form[:-1])}(?:y|ies)" if form.endswith("y") else rf"{re.escape(form)}(?:e?s)?"
+    return [match.span() for match in re.finditer(rf"(?<![a-z0-9]){stem}(?![a-z0-9])", text)]
+
+
+def _covered(span: tuple[int, int], covers: list[tuple[int, int]]) -> bool:
+    """`span` lies inside a longer span: a settled Term that contains the Rejected form (`pulse milestone`)."""
+    return any(start <= span[0] and span[1] <= end and end - start > span[1] - span[0] for start, end in covers)
 
 
 def find_hits(rows: list[Row], texts: list[str]) -> list[Hit]:
-    """Each Rejected form that occurs in a text, with the row's Term and status."""
+    """Each Rejected form that occurs in a text outside a longer settled Term, with the row's Term and status."""
+    terms = {normalize(term) for row in rows for term in row.terms}
     hits = []
     for text in texts:
         read = normalize(text)
+        covers = [span for term in terms for span in _spans(read, term)]
         for row in rows:
             for form in row.rejected:
-                if _contains(read, normalize(form)):
+                if any(not _covered(span, covers) for span in _spans(read, normalize(form))):
                     hits.append(Hit(form=form, term=", ".join(row.terms), text=text, status=row.status))
     return hits
 
@@ -124,7 +150,7 @@ def find_collisions(rows: list[Row]) -> list[Collision]:
 def report(context: str, rows: list[Row], hits: list[Hit], collisions: list[Collision]) -> tuple[list[str], int]:
     lines = [f"Context: {context} ({len(rows)} settled or reopened rows read)"]
     if not rows:
-        lines.append("No settled or reopened row in this context: no row applies.")
+        lines.append("No settled or reopened row in this context (only superseded or withdrawn): no row applies.")
     failing = [hit for hit in hits if hit.status == "settled"]
     for hit in hits:
         label = f"rejected-form(→ {hit.term})" if hit.status == "settled" else f"reopened({hit.term})"
@@ -150,6 +176,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--settled", required=True, type=Path, help="path to GLOSSARY-SETTLED.md")
     parser.add_argument("texts", nargs="*", help="increment names, behaviours, operations and Engine names")
     args = parser.parse_args(argv)
+    if not args.texts and sys.stdin.isatty():
+        parser.error("give the texts as arguments or on stdin, one per line")
     texts = args.texts or [line for line in sys.stdin.read().splitlines() if line.strip()]
     lines, code = run(args.context, args.settled, texts)
     print("\n".join(lines), file=sys.stdout if code != EXIT_BAD_INPUT else sys.stderr)
