@@ -506,3 +506,23 @@ design-to-board (`docs/design-to-board/LESSONS-LEARNED.md`) still apply.
 - **The isolation guard refuses commands that hold `.git`, `.github` or long
   heredocs.** Split them, or use the Edit tool or a script in the job's tmp
   folder.
+
+## 2026-12-14 · T2-tidy-2
+
+- **Answer an advisor's blocking questions from the repos before you show
+  Rich the answer.** Juval's four blocking questions (Dependabot, plumb's
+  visibility, Client grouping twins, service inside an exemption) each took
+  one `gh api` read. Rich then ruled on settled facts, in one round.
+- **Your own tool can prove an advisor's open point.** Juval didn't know if
+  uvx exposes a dependency's executable; plumb's `action.yml` already runs
+  `uvx --from "$GITHUB_ACTION_PATH" lint-imports`. Grep the code you own
+  first.
+- **Run two `/ask-juval` consults in parallel, and do outward work while
+  they run.** Each blind consult took ~40s; the plumb PR and the branch
+  delete were done before both returned.
+- **Check a branch's head against the merged PR's head just before you
+  delete it.** The delete script stops if the head moved, so the yes Rich
+  gave covers exactly the commit he saw.
+- **A repo with no ledger keeps its work items in the effort's ledger.**
+  plumb has no ledger or issues; its build rows (T2c-2a, T2-plumb-nest) live
+  here and name the repo.
