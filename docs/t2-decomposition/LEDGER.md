@@ -201,10 +201,11 @@ End:
   depend on. The other option (report it once) would fail a document that
   T2-D12 makes valid. If you agree, record it as a decision; if not, take it
   to `/ask-juval`. Done 2026-12-09: `/ask-juval`, adopted as T2-D16, built in #44.
-- [ ] Copy the T2c-2 handoff into the main checkout (updated 2026-12-09 for
+- [x] Copy the T2c-2 handoff into the main checkout (updated 2026-12-09 for
   T2-D13, T2-D15 and T2-D17): `cp /Users/richinman/Code/claude-skills/.claude/worktrees/t2b-2/docs/t2-decomposition/handoffs/T2c-2-plumb-config.md /Users/richinman/Code/claude-skills/docs/t2-decomposition/handoffs/`
-- [ ] Start T2c-2 from
+- [x] Start T2c-2 from
   `/Users/richinman/Code/claude-skills/docs/t2-decomposition/handoffs/T2c-2-plumb-config.md`.
+  Closed 2026-12-14 (T2-r5): T2c-2a–2d are `done`.
 - [x] `/ask-juval` on the five project-design items from T2a. Ruled as
   T2-D8 (2026-12-03) and written into DESIGN-FORMAT on T2a's branch.
 - [x] `/ask-eric` on the words T2-D8 brings into Wayfinder, then `/ask-juval`
@@ -253,7 +254,7 @@ End:
 - [x] Review and approve sandbox PR #22
   (https://github.com/quiet-development/squadra-sandbox/pull/22), then merge it.
   Merged 2026-12-09 (`a55b4ff`).
-- [ ] After #22 merges and `config-check` is green on `main`'s push run, add
+- [x] After #22 merges and `config-check` is green on `main`'s push run, add
   `config-check` to ruleset `26103469` (T2-D18 (3)) in your own shell:
   `bash /Users/richinman/Code/claude-skills/docs/t2-decomposition/handoffs/tools/t2-d18-require-config-check.sh`.
   It prints the rules before and the checks after; expect
@@ -283,7 +284,7 @@ End:
   for contracts" becomes "for data contracts" (T2-D21 (4)). Outside this repo.
 - [ ] gswa-backend migrates its service contracts to `typing.Protocol` classes in
   contract modules before plumb runs there (T2-D21 (4)). Outside T2.
-- [ ] Review and merge plumb PR #2 (`feat/conformance-check`, T2c-3; review
+- [x] Review and merge plumb PR #2 (`feat/conformance-check`, T2c-3; review
   fixes from T2c-3c at `ffd009a`, see the PR reply). Check the
   choices the rulings left open (PR body, "Choices to review"): a method no
   operation name maps to is a surplus with its own detail (Juval asked for this
@@ -291,7 +292,8 @@ End:
   is not a Protocol is exit 2; a missing bound class or contract module makes
   each declared operation a shortfall; only methods defined on the class count;
   queued calls count as calls; Not checked alone exits 0. Optional:
-  `/ask-eric` on the README's new section before the merge.
+  `/ask-eric` on the README's new section before the merge. Closed 2026-12-14
+  (T2-r5): merged and tagged `v0.2.0` (T2c-3 row).
 - [x] Start T2c-3c from `/Users/richinman/Code/claude-skills/docs/t2-decomposition/handoffs/T2c-3c-review-fixes.md`:
   type the `/ask-juval` command it gives you. Merge #2 after it. Done 2026-12-10:
   ruled as T2-D22; fixes 1–11 on #2 (`ffd009a`).
@@ -324,9 +326,9 @@ End:
   is never its own unit in the independence rules. Proposed: the layout
   reader rejects a service package nested in another (exit 2). That changes
   input validation for both checks, so it needs a ruling.
-- [ ] Eric's item 7 (2026-12-10): "Edge rule" ships in `v0.3.0` before T2-gloss
+- [x] Eric's item 7 (2026-12-10): "Edge rule" ships in `v0.3.0` before T2-gloss
   defines it. Closed when the T2-gloss PR merges; merge it before any other
-  PR.
+  PR. Closed 2026-12-14 (T2-r5): T2-gloss is `done` (#61).
 - [x] Start T2-gloss. Done 2026-12-11 (T2-gloss PR).
 - [ ] DB-D22 addition (Juval, `2026-12-11-juval-exemption-discouraged.md`):
   an exemption's reason "names the need the closed rules don't yet meet, and
@@ -395,13 +397,18 @@ End:
   `StrEnum` and uses `slots=True` (3.11 and 3.10). Its SKILL runs `python3 -B`. Found in T2-cmp; it
   works only where `python3` is 3.11 or later. Pin a version, or say so in the SKILL.
 - [ ] T2-r5 is blocked: step 1 found 5 unmet dependencies and 1 undecided
-  ([T2-r5 dependency check](#t2-r5-dependency-check-2026-12-14)). Say yes or
-  no to T2-r5-prep (sandbox glossary seed, CODEOWNERS draft, Claude-session
-  credential rule); its handoff is
+  ([T2-r5 dependency check](#t2-r5-dependency-check-2026-12-14)). Rich, 2026-12-14:
+  T2-tidy-1, -2 and -3 first, one session each, then T2-r5-prep (sandbox
+  glossary seed, CODEOWNERS draft, Claude-session credential rule); its handoff is
   `/Users/richinman/Code/claude-skills/docs/t2-decomposition/handoffs/T2-r5-prep-gaps.md`.
 - [ ] squadra SQ13 (row 8) is the long pole: delivery through merges (row 5)
   can't be tried before it. Start it from squadra's ledger when you choose;
   then rerun T2-r5 step 1.
+- [ ] Start T2-tidy-1, then T2-tidy-2, then T2-tidy-3, each after the one before
+  merges. Handoffs (local, HD1) in
+  `/Users/richinman/Code/claude-skills/docs/t2-decomposition/handoffs/`:
+  `T2-tidy-1-repo-fixes.md`, `T2-tidy-2-plumb-sandbox.md`,
+  `T2-tidy-3-rulings.md`.
 
 ## Work items
 
@@ -432,7 +439,10 @@ End:
 | T2-pub | wayfinder's Publish runs `plumb config` and commits the configs with the document when the target repo has `service-layout.toml` (Juval's blocking question, T2-D18). Otherwise a required `config-check` blocks every Publish until someone runs it by hand | T2-D18 | ~30K | done | Publish's `revising` step changes only the status; plumb keeps a revising document's committed rules, so that step needs nothing. Built in wayfinder 0.4.0: Publish step 1 also finds plumb's config check in the target's CI (the Action `quiet-development/plumb@<tag>` or the Azure template's `version`), and reads its tag (the pinned tag) and `root` (the plumb root); two tags is a failure; a layout with no config check makes Publish ask the user. New step 5, when the plumb root has `service-layout.toml`, runs `plumb config --root <plumb root>` at that tag through `uvx`, puts the document, map and configs back if plumb fails, and commits both configs with them in one commit on the current branch. The tag comes from CI, not a new file: the required check runs at that tag, and another tag can generate different text (T2c-2c). Proved on a local sandbox clone (`2c74ac8`), not a sandbox PR: the sandbox has no wayfinder map. Revision 2 adding `Calls` PricingEngine → Clock: document only, `config --check` exit 1 (edges stale); after step 5, exit 0 and both import checks green; the same edit in a `revising` document, exit 0 with no regeneration |
 | T2-cmp | wayfinder: check 4's comparison as a script (T2-D25). Input: a context, `GLOSSARY-SETTLED.md`, and the texts (increment names, behaviours, operations, Engine names); output: `rejected-form(→ term)` hits and collisions, hyphens read as spaces, `settled`/`reopened` rows only. Check 4's text says Publish runs it on the context the model chose and names that context. Tests: Eric's T2-opname cases (`generate import linter contract` fails with `rejected-form(→ Import rule)`; `run import direction check` passes), a superseded-then-settled term doesn't collide, a real collision fails | T2-D25, T2-opname | ~40K | done | Before T2-r5: r5's first real Publish should run the script |
 | T2-r5 | Sandbox r5: the first map squadra builds, delivered through merges, then checked. Advisory until a run has zero check defects (DB-D23); the switch to blocking is T2-D19's workflow PR | T2a, T2b, T2c-3, T2-pub, squadra delivering through merges, `[fleet] name`, T2-D13 (agent PR author, ruleset B enabled), squadra SQ13's first-run gate (squadra N48, 2026-12-11: the credential Utility, no fallback to `gh`'s login at the transport for every squadra process, docker's environment as an allowlist, the two-trust-domain refusal, no credential in `squadra.toml`), squadra SQ13 (c2) the App-minted Utility if one squadra process outlives a token, the sandbox's CODEOWNERS covering `/.squadra/` and `/squadra.toml` (Rich, 2026-12-11, after `/ask-juval`: the compose file the credential-holding host runs; Rich's admin step, T2-D15 (5)), T2-D15 (4) (b1) (a Claude session that opens PRs reports the App; needs the Claude-session credential rule), the sandbox's glossary seeded (T2-D6) | ~80K | blocked | Step 1 done 2026-12-14 (branch `docs/t2-r5`): 6 met, 5 unmet, 1 undecided; see [T2-r5 dependency check](#t2-r5-dependency-check-2026-12-14). Step 2 (plan r5's map) starts only when all are met. If squadra can't yet deliver through merges, that gap goes on squadra's ledger and T2c still closes on its fixtures |
-| T2-r5-prep | The T2-owned gaps from T2-r5's dependency check: (a) seed the sandbox's glossary (T2-D6 (7)) through an App-authored sandbox PR; (b) draft the CODEOWNERS lines for `/.squadra/` and `/squadra.toml` for Rich's admin step (T2-D15 (5)); (c) write the Claude-session credential rule (T2-D15 (2), (4) (b1)): the standard way a Claude session gets the App's installation token, never `gh`'s login | T2-r5 step 1 | ~60K | todo | Proposed 2026-12-14 (T2-r5 step 1); Rich's yes is in his queue. squadra's gaps (SQ13, delivery through merges) stay on squadra's ledger |
+| T2-tidy-1 | Small fixes in this repo, from Rich's queue: `GLOSSARY-MAP.md` line 8 (`quiet-development/plumb`); design-to-board on macOS `python3` 3.9 (pin a version or say so in the SKILL) | T2-r5 step 1 PR | ~40K | todo | Rich, 2026-12-14: before T2-r5-prep |
+| T2-tidy-2 | plumb and sandbox hygiene, from Rich's queue: plumb README wording vs the glossary (a plumb patch); the sandbox's stale branch `feat/plumb-generated-configs` (Rich says delete or keep); rulings on import-linter pin drift, nested service packages and targeted exemptions, each made a work item or dropped | T2-tidy-1 | ~60K | todo | Rich, 2026-12-14: before T2-r5-prep |
+| T2-tidy-3 | Open rulings and board-session Choices, from Rich's queue: #41's three format questions (one ruling); `/ask-juval` on check 30 with a v1 previous revision; the DB-D22 addition; Eric's T2-gloss residuals; the Choice field in the 2026-12-09 (two) and 2026-12-10 board sessions | T2-tidy-2 | ~60K | todo | Rich, 2026-12-14: before T2-r5-prep. Builds nothing a ruling makes; a ruling that needs a build becomes a work item |
+| T2-r5-prep | The T2-owned gaps from T2-r5's dependency check: (a) seed the sandbox's glossary (T2-D6 (7)) through an App-authored sandbox PR; (b) draft the CODEOWNERS lines for `/.squadra/` and `/squadra.toml` for Rich's admin step (T2-D15 (5)); (c) write the Claude-session credential rule (T2-D15 (2), (4) (b1)): the standard way a Claude session gets the App's installation token, never `gh`'s login | T2-r5 step 1, T2-tidy-3 | ~60K | todo | Proposed 2026-12-14 (T2-r5 step 1); Rich's yes is in his queue. squadra's gaps (SQ13, delivery through merges) stay on squadra's ledger |
 
 ## T2-r5 dependency check (2026-12-14)
 
@@ -544,4 +554,4 @@ Sessions before S0 (T2c-R, T2c-R2, T2c-J) are logged in
 | T2-pub | 2026-12-11 | T2-pub · wayfinder's Publish runs `plumb config` (branch `feat/t2-pub`) | Precondition met (T2-gloss #61 merged). wayfinder 0.4.0: with `service-layout.toml`, Publish reads plumb's pinned tag from the target's `.github/workflows/` (step 1), runs `plumb config` at it after `cleared` and commits both configs with the document and map (step 5); Revise notes it needs no regeneration. The code settled the tag's source, so no `/ask-juval`. Proved on a local sandbox clone (no wayfinder map in the sandbox, so no sandbox PR): document only, `config --check` exit 1; after step 5, exit 0 and both import checks green; `revising`, exit 0. `/code-review high`: 4 important (Azure pin, no `--root`, plumb root in a subdirectory, a half-written config after a failure), 2 nits (branch; three descriptions) fixed in step 1 and step 5; 1 pre-existing (GLOSSARY-MAP's plumb repo) to the queue | `/Users/richinman/Code/claude-skills/docs/t2-decomposition/handoffs/T2-opname-operation-names.md` |
 | T2-opname | 2026-12-11 | T2-opname · operation-name rule and hyphen-as-space (branch `feat/t2-opname`) | Precondition met (T2-pub #62 merged). DESIGN-FORMAT: Juval's operation-name paragraph and Eric's hyphen sentence after the Contracts paragraph in Sections; Eric's normalization and collision clause on check 4; check 31 under its own heading ("the translator runs it"). Juval's blocking question 2: no published map has a Contracts table (sandbox acceptance copies, sandbox repo), so check 31 is not gated on `format`; only design-to-board's fixtures broke the rule (snake_case), now spaced words. design-to-board 0.6.0: `_check_31` (shape, and unique per service across contracts; the reader already rejects a repeat in one contract), 8 new tests, 243 pass. Check 4 is not in design-to-board (the handoff assumed it was): changed in prose only, Eric's tests run as a script on the real glossary (Rich's queue). wayfinder 0.5.0. `/code-review high`: 2 important fixed (check 4's collision clause now reads only `settled`/`reopened` rows and different Terms, so a re-settled term no longer fails it; check 4 says it folds hyphens itself, since Lookup matches literally and Juval ruled Lookup stays narrow), 4 nits fixed ("zero or more" in the prose; check 31 in table order; repeats keyed on a folded name, so one pass reports them; CRUD tests on legal names). Not fixed: reserved words such as `return` (Juval: plumb's concern, not the format's). 244 pass. Follow-up the same day: plumb's fixture (`78b4b5e`) passes check 31 and every check. `/ask-juval` on check 4's owner: A recommended, Rich chose C now (T2-D25); built as T2-cmp |
 | T2-cmp | 2026-12-14 | T2-cmp · check 4's comparison as a wayfinder script (branch `feat/t2-cmp`) | Precondition met (#63 merged). `plugins/wayfinder/scripts/settled_terms_check.py`, stdlib, `python3 -B` like design-to-board: `--context`, `--settled`, texts as args or stdin lines. Reads `settled`/`reopened` rows of the context (case-insensitive), hyphens as spaces; a `settled` row's Rejected form in a text is `rejected-form(→ term)` and fails; a `reopened` row's is reported and passes (as Lookup returns `reopened`); collisions: two different Terms, or a Term and a Rejected form (its own row's or another's), that read the same. First line names the context; exit 1 on a hit or collision, 2 on bad input. DESIGN-FORMAT check 4 and SKILL Publish step 1 say Publish runs it on the context the model chose. 23 tests (Eric's two cases and a no-collision guard on the repo's own glossary; fixture tables for the rest); wayfinder 0.6.0. Found: system `python3` is 3.9 (`slots=True` removed; the CLI test runs PATH `python3`); design-to-board fails there (Rich's queue). `/code-review high`: 6 important, 4 nits. Fixed: a Rejected form inside a longer settled Term in the text (`milestone` in `pulse milestone`) was a hit; plurals (`waves`, `dependencies`) missed; the command moved to SKILL.md, where `${CLAUDE_PLUGIN_ROOT}` is substituted; a context no row carries is exit 2 (a misspelling never passes), and contexts read hyphens as spaces; a repo without `GLOSSARY-SETTLED.md` is "no row applies" in DESIGN-FORMAT; Status read case-insensitively, an unknown one is exit 2; no texts on a terminal is exit 2. Not fixed: a pipe in a cell (the format has no escape; no row has one); a Rejected form under two Terms (Settle refuses it). Then `/ask-juval` on everyday Rejected forms and CamelCase Engine names; Rich took his recommendation in full (T2-D26): check 4 stays strict (a reword sentence and the glossary route in its text), DESIGN-FORMAT's Engine-name rule, `--engine` with the suffix masked and a failure for a name that breaks the rule. 29 tests. | `T2-r5-sandbox-first-map.md` (main checkout) |
-| T2-r5 | 2026-12-14 | T2-r5 step 1 · dependency check (branch `docs/t2-r5`) | Precondition met (#63, #64 merged). Checked the 12 entries in T2-r5's "Depends on" cell against the ledger, the sandbox's `main` (GitHub API) and squadra's `main` ledger: 6 met, 5 unmet (squadra delivery through merges, SQ13, sandbox CODEOWNERS, Claude-session credential rule, sandbox glossary), 1 undecided (SQ13 (c2)). Stopped as the handoff says; T2-r5 `blocked`. Proposed T2-r5-prep for the three T2-owned gaps; handoff `handoffs/T2-r5-prep-gaps.md` (local, HD1) |
+| T2-r5 | 2026-12-14 | T2-r5 step 1 · dependency check (branch `docs/t2-r5`) | Precondition met (#63, #64 merged). Checked the 12 entries in T2-r5's "Depends on" cell against the ledger, the sandbox's `main` (GitHub API) and squadra's `main` ledger: 6 met, 5 unmet (squadra delivery through merges, SQ13, sandbox CODEOWNERS, Claude-session credential rule, sandbox glossary), 1 undecided (SQ13 (c2)). Stopped as the handoff says; T2-r5 `blocked`. Proposed T2-r5-prep for the three T2-owned gaps; handoff `handoffs/T2-r5-prep-gaps.md` (local, HD1). PR #65. Rich: T2-tidy-1, -2, -3 first (handoffs written, local); four queue items found already done and closed |
