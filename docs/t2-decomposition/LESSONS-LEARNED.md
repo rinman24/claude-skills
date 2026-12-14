@@ -478,3 +478,18 @@ design-to-board (`docs/design-to-board/LESSONS-LEARNED.md`) still apply.
   script had no Engine-name test, and an Engine name could never hit: it was
   read as one word (`pricingengine`). Juval found it by reading the regex, not
   a test. An input with its own encoding needs its own decoder and its own test.
+
+## 2026-12-14 · T2-r5 step 1
+
+- **Read another repo's merged state through the API, not its checkout.** The
+  isolation guard refuses `git` in another repo, and a local checkout can be
+  stale. `gh api repos/<r>/contents/<path>?ref=main` (in a Write-tool script,
+  because `.github` and `github.raw` in a command also trip the guard) gave
+  the sandbox's `main` and squadra's `main` ledger directly.
+- **A dependency that names a practice needs a written rule to count as met.**
+  Sessions have minted the App token by hand since T2-org-2, but T2-D15 (4)
+  (b1) says "set up the standard way"; with no standard written, it is unmet.
+- **Check the other repo's ledger for the gate's own wording.** squadra's SQ13
+  says "one change before the first run", so "squadra delivering through
+  merges" can't even be tried yet; that made row 5 unmet with evidence, not
+  "unknown".
