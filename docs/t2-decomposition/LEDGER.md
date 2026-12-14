@@ -385,12 +385,16 @@ End:
 - [ ] Eric's adjacent gap (2026-12-09, outside T2-opname): check 4 on one-word Engine names
   (`PricingEngine` vs a settled "Pricing engine").
   With T2-cmp's script it is a one-line change: split CamelCase in the texts before the hyphen
-  fold (`PricingEngine` reads `pricing engine`). Say yes or no; not done in T2-cmp.
+  fold (`PricingEngine` reads `pricing engine`). Not done in T2-cmp. Rich: `/ask-juval` first. PEP 8:
+  CapWords is for class names; functions and methods are lowercase_with_underscores. Only service
+  names are CapWords here (operations are spaced words, T2-D21 (6)). Open too: strip the layer
+  suffix (Engine, Manager, Access) before comparing?
 - [ ] Check 4 and everyday words (T2-cmp review): the script fails any whole-word use of a
   `settled` Rejected form, and many are everyday words (Plan, Done, Ready, Approved, Uses, Event,
   Method, External, Sync, Diff, Publish, Ignore, Stage). In the old prose the model chose which
   words were terms; code can't. Strict (today): Publish fails and the text is reworded. Or: hits
   are listed and the model must give a reason for each one it waives; collisions still fail.
+  Rich leans to strict; `/ask-juval` first.
 - [ ] Review and merge the T2-cmp PR (`feat/t2-cmp`): `plugins/wayfinder/scripts/settled_terms_check.py`,
   check 4 and Publish step 1 name it. wayfinder 0.6.0. Then start T2-r5 from its handoff.
 - [ ] design-to-board does not run on the macOS system `python3` (3.9): `contracts.py` imports
