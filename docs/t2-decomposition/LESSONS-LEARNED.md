@@ -462,3 +462,19 @@ design-to-board (`docs/design-to-board/LESSONS-LEARNED.md`) still apply.
   throwaway script on the real `GLOSSARY-SETTLED.md`, before and after the
   normalization, with the collision clause. Record the result; don't add it
   to a plugin that doesn't run the check.
+
+## 2026-12-14 · T2-cmp
+
+- **Run a plugin script with the interpreter that the SKILL names.** pytest ran
+  under `uvx` (a new Python) and passed; `python3 -B` on this Mac is 3.9 and
+  failed on `slots=True`. The CLI test now runs the `python3` on PATH.
+- **Put a guard on the real data, as well as on fixtures.** One test runs the
+  comparison on the repo's own `GLOSSARY-SETTLED.md` for each context and
+  expects no collision, so a new ambiguous ruling fails CI, not a Publish.
+- **Read the format before the handoff's summary.** The handoff said "hits on
+  `settled` and `reopened` rows"; SETTLED-FORMAT's Lookup gives `reopened`, not
+  `rejected-form`, for a reopened row. The script follows the format.
+- **Test each kind of input once, not only the kinds the examples use.** The
+  script had no Engine-name test, and an Engine name could never hit: it was
+  read as one word (`pricingengine`). Juval found it by reading the regex, not
+  a test. An input with its own encoding needs its own decoder and its own test.
