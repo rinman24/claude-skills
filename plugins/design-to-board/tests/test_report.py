@@ -159,25 +159,35 @@ def _python_older_than_3_11() -> str | None:
     return found.stdout.strip() if found.returncode == 0 and found.stdout.strip() else None
 
 
-@pytest.mark.skipif(shutil.which("uv") is None, reason="the SKILL runs design-to-board through uv")
-def test_skill_run_line_prints_the_golden_plan(
-    make_document, make_fake_squadra, default_r2_board, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """Run the script with the interpreter the SKILL names (T2-cmp lesson), not this test's interpreter. A Python
-    older than 3.11 goes first on PATH as `python3` and `python`, as on macOS, so only a pinned Run line passes."""
-    make_fake_squadra(default_r2_board)
-    old = _python_older_than_3_11()
-    if old:
-        shadow = tmp_path / "old-python-bin"
-        shadow.mkdir()
-        for name in ("python3", "python"):
-            (shadow / name).symlink_to(old)
-        monkeypatch.setenv("PATH", f"{shadow}{os.pathsep}{os.environ['PATH']}")
-
-    completed = subprocess.run(_skill_command(str(make_document()), "--dry-run"), capture_output=True, text=True)
+def _assert_skill_run_line_prints_the_golden_plan(path: Path) -> None:
+    completed = subprocess.run(_skill_command(str(path), "--dry-run"), capture_output=True, text=True)
 
     assert completed.returncode == 0, completed.stderr
     assert completed.stdout == GOLDEN.read_text(encoding="utf-8")
+
+
+@pytest.mark.skipif(shutil.which("uv") is None, reason="the SKILL runs design-to-board through uv")
+def test_skill_run_line_prints_the_golden_plan(make_document, make_fake_squadra, default_r2_board) -> None:
+    """Run the script with the interpreter the SKILL names (T2-cmp lesson), not this test's interpreter."""
+    make_fake_squadra(default_r2_board)
+
+    _assert_skill_run_line_prints_the_golden_plan(make_document())
+
+
+@pytest.mark.skipif(_python_older_than_3_11() is None, reason="no Python older than 3.11 on this machine")
+def test_skill_run_line_works_with_an_old_python_first_on_path(
+    make_document, make_fake_squadra, default_r2_board, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A Python older than 3.11 goes first on PATH as `python3` and `python`, as on macOS, so only a Run line that
+    pins 3.11+ passes. Where no such Python exists, this test is skipped and the pin is not proved."""
+    make_fake_squadra(default_r2_board)
+    shadow = tmp_path / "old-python-bin"
+    shadow.mkdir()
+    for name in ("python3", "python"):
+        (shadow / name).symlink_to(_python_older_than_3_11())
+    monkeypatch.setenv("PATH", f"{shadow}{os.pathsep}{os.environ['PATH']}")
+
+    _assert_skill_run_line_prints_the_golden_plan(make_document())
 
 
 @pytest.mark.skipif(_python_older_than_3_11() is None, reason="no Python older than 3.11 on this machine")
@@ -186,4 +196,5 @@ def test_python_older_than_3_11_stops_with_a_message_and_exit_2() -> None:
 
     assert completed.returncode == 2
     assert "design-to-board needs Python 3.11 or later" in completed.stderr
+    assert f"python -B {SCRIPT} ..." in completed.stderr  # the command can be pasted as it is
     assert "Traceback" not in completed.stderr

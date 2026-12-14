@@ -4,6 +4,8 @@
 from __future__ import annotations
 
 import argparse
+import os
+import shlex
 import sys
 
 # Before the first import that needs 3.11 (`StrEnum`), so an old Python stops with a message, not a traceback whose
@@ -11,7 +13,8 @@ import sys
 if sys.version_info < (3, 11):
     print(
         f"design-to-board needs Python 3.11 or later; this is {sys.version.split()[0]} ({sys.executable}). "
-        "Run it as the SKILL does: uv run --no-project --python '>=3.11' python -B <this script> ...",
+        "Run it as the SKILL does: uv run --no-project --python '>=3.11' python -B "
+        f"{shlex.quote(os.path.abspath(__file__))} ...",
         file=sys.stderr,
     )
     sys.exit(2)
