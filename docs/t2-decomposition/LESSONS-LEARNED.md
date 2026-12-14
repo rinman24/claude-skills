@@ -493,3 +493,16 @@ design-to-board (`docs/design-to-board/LESSONS-LEARNED.md`) still apply.
   says "one change before the first run", so "squadra delivering through
   merges" can't even be tried yet; that made row 5 unmet with evidence, not
   "unknown".
+
+## 2026-12-14 · T2-tidy-1
+
+- **A test that runs "the interpreter the SKILL names" can still pass on the
+  wrong one.** Under `uvx pytest`, `python3` on PATH is uvx's 3.11, so the old
+  `python3 -B` Run line passed too. The test now puts a Python older than 3.11
+  (`uv python find '<3.11'`) first on PATH as `python3` and `python`. Undo each
+  fix once and see its test fail before you trust it.
+- **`sys.exit("message")` exits 1, not 2.** Print to stderr, then
+  `sys.exit(2)`, when the exit code has a meaning in the SKILL.
+- **The isolation guard refuses commands that hold `.git`, `.github` or long
+  heredocs.** Split them, or use the Edit tool or a script in the job's tmp
+  folder.
