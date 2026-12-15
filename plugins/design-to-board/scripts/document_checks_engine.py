@@ -41,6 +41,8 @@ FOUNDATION = re.compile(r"foundation → (I[1-9]\d*(?:, I[1-9]\d*)*)")
 
 WARNING = "warning"
 WARNING_FIX = "consider revising the map in wayfinder; this blocks nothing"
+CONTRACTS_GUIDELINE = "one or two"
+CONTRACTS_WARN_AT = 3
 OPERATIONS_GUIDELINE = "3–5"
 OPERATIONS_WARN_AT = 12
 OPERATIONS_WARN_AGAIN_AT = 20
@@ -141,12 +143,20 @@ class DocumentChecksEngine:
         return failures
 
     def warnings(self, document: DesignDocument) -> list[str]:
-        """Operation count per contract, CRUD verbs, the all-Query→Result Manager and stranded callees (T2-D16); report
-        lines, in that order."""
+        """Contract count per service (T2-D31 (2)), operation count per contract, CRUD verbs, the all-Query→Result Manager
+        and stranded callees (T2-D16); report lines, in that order."""
         lines: list[str] = []
         by_contract: dict[tuple[str, str], int] = defaultdict(int)
         for operation in document.operations:
             by_contract[(operation.service, operation.contract)] += 1
+        contracts: dict[str, list[str]] = defaultdict(list)
+        for service, contract in by_contract:
+            contracts[service].append(contract)
+        for service, names in contracts.items():
+            if len(names) >= CONTRACTS_WARN_AT:
+                listed = ", ".join(f"`{name}`" for name in names)
+                reason = f"has {len(names)} contracts ({listed}); the guideline is {CONTRACTS_GUIDELINE} per service"
+                lines.append(Failure(f"{WARNING} (contract count)", service, reason, WARNING_FIX).line())
         for (service, contract), count in by_contract.items():
             if count >= OPERATIONS_WARN_AT:
                 level = (f"{OPERATIONS_WARN_AGAIN_AT} or more" if count >= OPERATIONS_WARN_AGAIN_AT
@@ -190,12 +200,16 @@ class DocumentChecksEngine:
         return lines
 
     def _check_16(self, document: DesignDocument, services: dict[str, Service]) -> list[Failure]:
-        return [
-            _failure(16, service.name, f"Calls names `{call.callee}`, which has no Services row")
-            for service in document.services
-            for call in service.calls or ()
-            if call.callee not in services
-        ]
+        """Every `Calls` entry resolves to another service. A self-named entry is a malformed declaration, not a call
+        edge (T2-D31 (3)), so checks 20 and 28 skip it."""
+        failures: list[Failure] = []
+        for service in document.services:
+            for call in service.calls or ():
+                if call.callee == service.name:
+                    failures.append(_failure(16, service.name, "Calls names the service itself; list only the other services it calls"))
+                elif call.callee not in services:
+                    failures.append(_failure(16, service.name, f"Calls names `{call.callee}`, which has no Services row"))
+        return failures
 
     def _check_17(self, document: DesignDocument) -> list[Failure]:
         return [_failure(17, service.name, "has no Layer") for service in document.services if not service.layer]
@@ -219,7 +233,7 @@ class DocumentChecksEngine:
         for service in document.services:
             for call in service.calls or ():
                 callee = services.get(call.callee)
-                if callee is None or not service.layer or not callee.layer:
+                if call.callee == service.name or callee is None or not service.layer or not callee.layer:
                     continue  # checks 16 and 17
                 reason = _composition_breach(service.layer, callee.layer, call)
                 if reason:
@@ -247,17 +261,18 @@ class DocumentChecksEngine:
         return failures
 
     def _check_22(self, document: DesignDocument) -> list[Failure]:
+        """A Client has no contracts, since no call edge reaches it (T2-D32): a new one needs no rows, and rows fail."""
         failures: list[Failure] = []
         with_operations = {operation.service for operation in document.operations}
         for service in document.services:
-            if service.introduced_in is not None and service.name not in with_operations:
+            if service.introduced_in is not None and service.layer != CLIENT and service.name not in with_operations:
                 failures.append(_failure(22, service.name, f"is new (Introduced in {service.introduced_in}) but has no Contracts rows"))
         declaring = {service.name for service in document.services if document.declaring(service)}
-        reported: set[str] = set()
-        for operation in document.operations:
-            name = operation.service
-            if name not in declaring and name not in reported:
-                reported.add(name)
+        clients = {service.name for service in document.services if service.layer == CLIENT}
+        for name in dict.fromkeys(operation.service for operation in document.operations):
+            if name in clients:
+                failures.append(_failure(22, name, "is a Client but has Contracts rows; a Client has no contracts"))
+            elif name not in declaring:
                 failures.append(_failure(22, name, "has Contracts rows but no declaring row in Services"))
         return failures
 
@@ -265,6 +280,8 @@ class DocumentChecksEngine:
         failures: list[Failure] = []
         for operation in document.operations:
             service = services.get(operation.service)
+            if service is not None and service.layer == CLIENT:
+                continue  # check 22
             where = f"{operation.service}.{operation.operation}"
             if service is not None and service.layer:
                 allowed = TYPE_PAIRS_BY_LAYER[service.layer]
@@ -627,11 +644,12 @@ class _PulseChecks:
     def _same_layer_cycles(self) -> list[Failure]:
         """A cycle among new Utilities' or new Managers' same-layer calls has no pulse order. New means introduced by a
         pulsed row: a stranded service, or one a proving-path or pre-v2 row introduces, is in no pulse, so a cycle
-        through it orders nothing (T2-D16). One failure per strongly connected group, naming all its services."""
+        through it orders nothing (T2-D16). A self-named entry is check 16's, not a cycle (T2-D31 (3)). One failure per
+        strongly connected group, naming all its services."""
         new = {name: service for name, service in self.services.items()
                if service.introduced_in in self.grouped_ids and service.layer in NUMBERED_LAYERS.values()}
         edges = {name: [call.callee for call in service.calls or ()
-                        if call.callee in new and new[call.callee].layer == service.layer]
+                        if call.callee != name and call.callee in new and new[call.callee].layer == service.layer]
                  for name, service in new.items()}
         return [
             _failure(28, group[0], f"new same-layer calls form a cycle among {', '.join(group)}, so no pulse order exists")

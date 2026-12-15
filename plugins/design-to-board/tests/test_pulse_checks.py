@@ -142,6 +142,17 @@ def test_cycle_through_a_stranded_manager_is_not_check_28(make_pulsed_document, 
     assert [line.split(" · ")[:2] for line in result.warnings] == [["warning (stranded callee)", "InvoiceManager"]]
 
 
+@pytest.mark.parametrize("edit", [
+    ("| InvoiceAccess, PricingEngine, AuditLog |", "| InvoiceAccess, PricingEngine, AuditLog, InvoiceManager (queued) |"),
+    ("| what time it is | I3 | none |", "| what time it is | I3 | Clock |"),
+])
+def test_a_new_pulsed_service_naming_itself_fails_exactly_once(edit, make_pulsed_document, validate) -> None:
+    """T2-D31 (3): check 16 reports it; check 28 doesn't call a self-loop a cycle."""
+    result = validate(make_pulsed_document(edit))
+
+    assert [f.check for f in result.failures] == ["check 16"], _lines(result)
+
+
 @pytest.mark.parametrize(("edges", "expected"), [
     ({"A": ["B"], "B": ["A", "C"], "C": ["B"]}, [["A", "B", "C"]]),
     ({"A": ["B"], "B": ["A"], "C": ["D"], "D": ["C"]}, [["A", "B"], ["C", "D"]]),

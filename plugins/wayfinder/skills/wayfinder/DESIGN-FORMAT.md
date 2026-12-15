@@ -76,18 +76,18 @@ changed: []
 - **Destination**: copied from the map's Destination, without the out-of-scope lines. Behaviours `B1`, `B2`… keep their map numbers. A behaviour is a use case in Löwy's sense: one trigger from one Client, carried by a call chain through the layers. A destination line that bundles two triggers is written as two behaviours. A behaviour in which one use case queues a deferred one (a queued Manager→Manager call) is still one behaviour. Two rules are checked in review only, because the document declares calls per service, not per use case: Clients do not call multiple Managers in the same use case, and Managers do not queue calls to more than one Manager in the same use case.
 - **Decisions**: one line per current decision, each with its ticket's `scratch:` ref. A revised ticket appears only through its replacement. Errands never appear.
 - **Services**: the services this map creates, changes or calls. Each row is one of two kinds:
-  - A **declaring row** is for a service named in any increment's `Touches`, live or withdrawn: a withdrawn increment may already be delivered, so its change may be in the code, and the document records no delivery state. An increment that creates a service names it in its `Touches`. Its `Calls` cell is the service's **declaration**: `none` if it calls nothing, or the complete set of services it calls directly in the code as it stands at Publish once the live rows' changes are made, never the change. A call that only a withdrawn row adds is in it only if that row was delivered; if in doubt, leave it out, since the import check catches a missing call and nothing catches an extra one. A queued call is written `<name> (queued)`.
+  - A **declaring row** is for a service named in any increment's `Touches`, live or withdrawn: a withdrawn increment may already be delivered, so its change may be in the code, and the document records no delivery state. An increment that creates a service names it in its `Touches`. Its `Calls` cell is the service's **declaration**: `none` if it calls nothing, or the complete set of other services it calls directly in the code as it stands at Publish once the live rows' changes are made, never the change. A call that only a withdrawn row adds is in it only if that row was delivered; if in doubt, leave it out, since the import check catches a missing call and nothing catches an extra one. A queued call is written `<name> (queued)`.
   - A **referenced row** is for a service no increment's `Touches` names, live or withdrawn, listed only because a declaring row calls it. It has a Layer; its `Encapsulates`, `Introduced in` and `Calls` are blank. It is never a declaration.
 
   `Introduced in` names the increment that creates a new service, and is blank for a service no increment of this map creates; it is the only place a service is called new. If a live increment creates the service, it names that one, otherwise the withdrawn one; withdrawing the increment it names never blanks it. A declaring row whose `Introduced in` names a withdrawn row is **stranded**: no live row touches it (check 9), and its `Encapsulates`, `Introduced in` and Contracts rows stay as in the previous revision. Its `Calls` follows the declaring-row rule like any other. `Encapsulates` is required for a new service. A blank `Calls` on a declaring row is a failure, never read as `none`. The 2-service rule counts `Touches` only, so referenced rows don't count toward it.
-- **Contracts**: the operations of every service the map creates and of every service whose contract it changes (adds, removes or renames an operation, or changes one of its types). Like `Calls`, a service's rows are its complete contract once the map is delivered: a removed operation is simply absent. A stranded service's rows stay as in the previous revision. A service has one or two contracts. Each row is one operation: a domain verb, its input type, its output type and its type pair:
+- **Contracts**: the operations of every service the map creates and of every service whose contract it changes (adds, removes or renames an operation, or changes one of its types), except Clients: a Client has no contracts, since no call edge reaches it. Like `Calls`, a service's rows are its complete contract once the map is delivered: a removed operation is simply absent. A stranded service's rows stay as in the previous revision. The guideline is one or two contracts per service; `design-to-board` warns at three or more, never fails. Each row is one operation: a domain verb, its input type, its output type and its type pair. Input is blank when the operation takes nothing. The service's layer sets the type pair:
 
   | Layer | Type pair |
   |---|---|
   | Manager | `Command→Result` (a state change) or `Query→Result` (a read) |
   | Engine | `Facts→Plan` |
   | ResourceAccess | `Spec→Rows`; for a write, `Spec→Rows` when the caller needs what was stored, such as a generated identity, and `Spec` (Output blank) otherwise. A bare identity is a legal input |
-  | Utility, Client | blank |
+  | Utility | blank |
 
   Operations read as business verbs, not CRUD. Operation count is per contract: the guideline is 3–5, and `design-to-board` warns at 12 to 19 operations and again at 20 or more, never fails. It also warns on a CRUD verb in an operation name, and when every operation on a Manager's contracts is `Query→Result`: a Manager with no state change to sequence is probably expendable, a pass-through to its ResourceAccess.
 
@@ -158,19 +158,19 @@ The translator's validation list (it fails loudly back to wayfinder if any of th
 
 `Calls` (fail closed, so that leaving a cell out never quietly turns a service rules-only):
 
-16. Every service named in a `Calls` cell has a Services row.
+16. Every service named in a `Calls` cell has a Services row, and none is the row's own service, queued or not.
 17. Every Services row has a Layer.
 18. A declaring row's `Calls` isn't blank.
 19. A referenced row's `Calls` is blank.
 
 Call edges:
 
-20. Every call edge obeys the composition rules: no call up or sideways, except a queued Manager→Manager call; Clients call only Managers and Utilities; no Engine→Engine and no ResourceAccess→ResourceAccess call; an Engine may call ResourceAccess; only a Manager→Manager call may be queued (the glossary's Queued call); any layer may call a Utility.
+20. Every call edge obeys the composition rules: no call up or sideways, except a queued Manager→Manager call; Clients call only Managers and Utilities; no Engine→Engine and no ResourceAccess→ResourceAccess call; an Engine may call ResourceAccess; only a Manager→Manager call may be queued (the glossary's Queued call); any layer may call a Utility. A service's call to itself crosses no boundary, so it isn't a call edge; check 16 fails the entry.
 21. When a declaring row A calls a service B that has an `Introduced in`, every live increment touching A has a path of `Depends on` edges to B's `Introduced in`. When B is stranded, check 21 asks for nothing: the dependency is either met by delivered history or impossible to meet, and the document can't tell which (T2-D16). If a live increment touches A, `design-to-board` warns once for the pair (stranded callee): the call holds only if B's withdrawn introducer was delivered. It is a warning, never a failure.
 
 Contracts:
 
-22. Every service with an `Introduced in` has rows in Contracts, and every Contracts row's service has a declaring row.
+22. Every service with an `Introduced in`, except a Client, has rows in Contracts, and every Contracts row's service has a declaring row and isn't a Client.
 23. Each operation's type pair is one its service's Layer allows (the table in [Sections](#sections)), and Output is blank exactly when the type pair is `Spec`.
 
 Pulses (skipping the proving path's rows and rows published under version 1):
@@ -179,12 +179,12 @@ Pulses (skipping the proving path's rows and rows published under version 1):
 25. Each increment in a pulse, apart from its pulse milestone, touches what the pulse allows (the table in [Pulses](#pulses)).
 26. No increment depends on another increment in its own pulse, except the pulse milestone on the pulse's other increments.
 27. Each layer pulse has exactly one pulse milestone, named `<Pulse> complete: …`, touching no service and depending on every other increment in its pulse. Its Kind names every increment of the next pulse (the next one in the order in [Pulses](#pulses) that has increments); the last layer pulse's names the Behaviours rows, and is blank only if there are none. The Behaviours pulse has no pulse milestone: each of its rows has Kind `vertical (B<n>)`, and none is named `Behaviours complete: …`. An increment in a later pulse depends on no row of this map but the pulse milestone of the previous pulse, and one in the first pulse on none but proving-path rows. A pulse milestone is the row whose Increment starts with `<Pulse> complete:`.
-28. Numbered pulses are justified and ordered: an increment in the k-th pulse of its layer (k > 1) touches a service whose declaration calls a same-layer service introduced in the (k − 1)-th; no number is skipped; and the new same-layer services' calls have no cycle.
+28. Numbered pulses are justified and ordered: an increment in the k-th pulse of its layer (k > 1) touches a service whose declaration calls a same-layer service introduced in the (k − 1)-th; no number is skipped; and the new same-layer services' calls have no cycle (a service naming itself is check 16's failure, not a cycle).
 29. No behaviour has both a Behaviours row and a `vertical (B<n>)` row on the proving path.
 
 From the previous revision (wayfinder only; the translator doesn't run it):
 
-30. From revision 2 on, for every declaring row in the previous revision's Services table: a blank `Introduced in` stays blank; a non-blank one is unchanged or names a row whose `Published` cell is `r<N>` (first published in this revision) and that lists the service in its `Touches`; the service still has a declaring row; and if it is stranded, its `Calls` names no service its previous `Calls` didn't.
+30. From revision 2 on, for every declaring row in the previous revision's Services table: a blank `Introduced in` stays blank; a non-blank one is unchanged or names a row whose `Published` cell is `r<N>` (first published in this revision) and that lists the service in its `Touches`; the service still has a declaring row; and if it is stranded, its `Calls` names no service its previous `Calls` didn't. When the previous revision's `format` is `wayfinder-design/1`, every one of its Services rows counts as a declaring row, and a clause that compares against a cell version 1 didn't have is skipped. That is the stranded-`Calls` clause only: version 1 had `Introduced in` but no `Calls`. Known gap: no check reads a stranded service's `Calls` in the first version-2 revision; only the declaring-row rule's "if in doubt, leave it out" protects it.
 
 Operation names (the translator runs it, like checks 6–29):
 
