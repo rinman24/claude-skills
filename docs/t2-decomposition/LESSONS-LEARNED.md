@@ -526,3 +526,22 @@ design-to-board (`docs/design-to-board/LESSONS-LEARNED.md`) still apply.
 - **A repo with no ledger keeps its work items in the effort's ledger.**
   plumb has no ledger or issues; its build rows (T2c-2a, T2-plumb-nest) live
   here and name the repo.
+
+## 2026-12-15 · T2-tidy-3
+
+- **Check a queue item against the other repo before you plan it.** All
+  three board-session Choices were already written and pushed
+  (board-knowledge `9e72baf`); one `grep -A3 Choice` saved the item.
+- **One bundle, one consult, many questions.** Six questions in one
+  `/ask-juval` took one ~105s answer and one session file. Number them and
+  keep each question's facts beside it.
+- **Read the code for what each check does today before you ask.** The
+  bundle stated what checks 20, 22, 23 and 28 do now; Juval ruled on facts,
+  and his test fixtures named exact before/after results.
+- **An advisor's blocking question can change the ruling's cost.** Eric
+  asked if any cleared document had a Client Contracts row. The sandbox's
+  skeleton did, and check 22 required it. Both facts went into Rich's
+  question, so the ruling included the migration and the check 22 exemption.
+- **A handoff's "Rich decides" can become "ask the board".** Rich sent items
+  4 and 5 to Juval, then to Eric. Offer the consult as an option when you
+  ask for a ruling.
