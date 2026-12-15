@@ -558,3 +558,6 @@ design-to-board (`docs/design-to-board/LESSONS-LEARNED.md`) still apply.
   against two test files, took under a minute and proved each guard. Run them with
   `PYTHONDONTWRITEBYTECODE=1`: a same-size edit restored in the same second
   leaves a stale `.pyc`, and a later run fails on code that is correct.
+- **Grep the format for each sentence that keeps old rows.** "Stays as in the
+  previous revision" carried a Client's Contracts rows into a revision whose
+  checks reject them. A new rejection needs a "drop the old rows" rule.

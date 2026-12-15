@@ -200,6 +200,16 @@ def test_stranded_service_without_contracts_fails_check_22(make_pulsed_document,
     assert [(f.check, f.row) for f in result.failures] == [("check 22", "StrandedEngine")]
 
 
+def test_stranded_client_has_no_contracts_rows(make_pulsed_document, validate) -> None:
+    """T2-D32: rows an earlier revision has for a Client are dropped, not kept as for other stranded services."""
+    edits = _stranded("KioskClient", "Client", "| KioskClient | Kiosk | show invoices | InvoiceQuery | InvoicePage | |")
+    kept = validate(make_pulsed_document(*edits))
+    dropped = validate(make_pulsed_document(*edits[:2]))
+
+    assert [(f.check, f.row) for f in kept.failures] == [("check 22", "KioskClient")], _lines(kept)
+    assert dropped.valid, _lines(dropped)
+
+
 def test_replacement_introducer_passes_beside_a_withdrawn_toucher(make_pulsed_document, validate) -> None:
     """Fixture 3: withdrawn I15 touches PricingEngine with no path to I7, which introduces it."""
     result = validate(make_pulsed_document(_withdrawn_row("PricingEngine")))
