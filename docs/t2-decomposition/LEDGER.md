@@ -261,21 +261,25 @@ End:
   `["import-direction","config-check"]` and no bypass actors.
   Done 2026-12-09; the session's GET confirmed: active, no bypass actors,
   both contexts from integration 15368.
-- [ ] Write the Choice in the two 2026-12-09 board sessions
+- [x] Write the Choice in the two 2026-12-09 board sessions
   (`2026-12-09-juval-config-check-required.md`: adopted;
   `2026-12-09-eric-t2c-2b-sandbox-language.md`: fixes in #22, T2c-2c, T2-gloss).
+  Done before T2-tidy-3 (found 2026-12-14): both written, in board-knowledge
+  `9e72baf`, pushed.
 - [x] Start T2c-3 from `/Users/richinman/Code/claude-skills/docs/t2-decomposition/handoffs/T2c-3-conformance-check.md`.
   Design 2026-12-09 (T2-D20, T2-D21); built in T2c-3b.
-- [ ] Three format questions from #41's reviews: a blank Contracts Input, a
+- [x] Three format questions from #41's reviews: a blank Contracts Input, a
   warning for more than two contracts, and whether a `Calls` entry may name
   its own service (a queued Manager or Utility self-call passes check 20).
   T2b-2 adds: check 28 counts a new Manager's or Utility's call to itself as
-  a cycle. One ruling settles both.
-- [ ] `/ask-juval` on check 30 (T2-D12(6)): its stranded-`Calls` clause
+  a cycle. One ruling settles both. Ruled 2026-12-15 (T2-tidy-3): T2-D31
+  (1)–(3), built in T2-fmt.
+- [x] `/ask-juval` on check 30 (T2-D12(6)): its stranded-`Calls` clause
   compares with the previous revision's `Calls`, which a
   `wayfinder-design/1` previous revision doesn't have. Proposed: skip the
   clause when the previous revision is version 1. Context bundle (local):
   `/Users/richinman/Code/claude-skills/docs/t2-decomposition/handoffs/ask-juval-check30-v1.md`.
+  Ruled 2026-12-15 (T2-tidy-3): T2-D31 (4), built in T2-fmt.
 
 - [x] Confirm T2-D20 as recorded. Confirmed 2026-12-09 (PR #53 merged).
 - [x] T2c-3 (a)–(c), the operation-name item, and Juval's and Eric's follow-ups.
@@ -303,9 +307,10 @@ End:
   package makes each of those services' operations a shortfall, so the
   migration would move the Protocols first. Rich has no gswa layout fixed
   yet and wants Juval's input.
-- [ ] Write the Choice in
+- [x] Write the Choice in
   `~/Code/board-knowledge/sessions/2026-12-10-juval-plumb-conformance-edge-cases.md`
-  (adopted as written, T2-D22) and commit it.
+  (adopted as written, T2-D22) and commit it. Done before T2-tidy-3 (found
+  2026-12-14): in board-knowledge `9e72baf`, pushed.
 - [x] Tag plumb after #2 merges (`v0.2.0` proposed: a new command). T2c-2c then
   tags `v0.2.1` or folds in. Tagged `v0.2.0`; T2c-2c's tag is `v0.3.0` (Rich,
   2026-12-10: the input rename breaks callers).
@@ -332,10 +337,12 @@ End:
   defines it. Closed when the T2-gloss PR merges; merge it before any other
   PR. Closed 2026-12-14 (T2-r5): T2-gloss is `done` (#61).
 - [x] Start T2-gloss. Done 2026-12-11 (T2-gloss PR).
-- [ ] DB-D22 addition (Juval, `2026-12-11-juval-exemption-discouraged.md`):
+- [x] DB-D22 addition (Juval, `2026-12-11-juval-exemption-discouraged.md`):
   an exemption's reason "names the need the closed rules don't yet meet, and
   the in-rules remedy if one is known (queue, Pub/Sub, shared contract,
   relocation)". Enforced by review, not the tool. Rule whether to add it.
+  Ruled 2026-12-15 (T2-tidy-3): add it now (T2-D31 (5)); added to DB-D22.
+  The sandbox root's reason passes it unedited.
 - [x] Targeted exemptions (Juval, same session, not urgent): plumb `v0.3.0`
   grants an exemption package reach into every service's modules and every
   peer in its layer. The fix is an exemption that declares its targets
@@ -348,10 +355,13 @@ End:
   exemption is allowed against the rules" (glossary, T2-D24: the edge rules
   and the rules forbidding calls within its layer). A plumb patch. Done
   2026-12-14 (T2-tidy-2): plumb PR #4, App-authored; no tag.
-- [ ] Eric's residuals (T2-gloss, no change proposed): Contract's "a service
+- [x] Eric's residuals (T2-gloss, no change proposed): Contract's "a service
   has one or two" may be false for a referenced service never introduced in
   any document; a Client is Not checked in every run, so it is a known gap of
-  the operations surface, not a one-run record.
+  the operations surface, not a one-run record. Ruled 2026-12-15
+  (T2-tidy-3): neither is a known gap. Contract is reopened and drops its
+  count; a Client has no contracts and is outside the operations surface
+  (T2-D31 (6), T2-D32). Built in T2-fmt and T2-plumb-scope.
 - [ ] GLOSSARY.md is at 143 lines and 34 terms (bloat guard: ~150 / ~40). The
   next additions come with a pruning pass.
 - [x] Delete the sandbox's stale branch `feat/plumb-generated-configs` (#22
@@ -459,11 +469,15 @@ End:
 | T2-r5 | Sandbox r5: the first map squadra builds, delivered through merges, then checked. Advisory until a run has zero check defects (DB-D23); the switch to blocking is T2-D19's workflow PR | T2a, T2b, T2c-3, T2-pub, squadra delivering through merges, `[fleet] name`, T2-D13 (agent PR author, ruleset B enabled), squadra SQ13's first-run gate (squadra N48, 2026-12-11: the credential Utility, no fallback to `gh`'s login at the transport for every squadra process, docker's environment as an allowlist, the two-trust-domain refusal, no credential in `squadra.toml`), squadra SQ13 (c2) the App-minted Utility if one squadra process outlives a token, the sandbox's CODEOWNERS covering `/.squadra/` and `/squadra.toml` (Rich, 2026-12-11, after `/ask-juval`: the compose file the credential-holding host runs; Rich's admin step, T2-D15 (5)), T2-D15 (4) (b1) (a Claude session that opens PRs reports the App; needs the Claude-session credential rule), the sandbox's glossary seeded (T2-D6) | ~80K | blocked | Step 1 done 2026-12-14 (branch `docs/t2-r5`): 6 met, 5 unmet, 1 undecided; see [T2-r5 dependency check](#t2-r5-dependency-check-2026-12-14). Step 2 (plan r5's map) starts only when all are met. If squadra can't yet deliver through merges, that gap goes on squadra's ledger and T2c still closes on its fixtures |
 | T2-tidy-1 | Small fixes in this repo, from Rich's queue: `GLOSSARY-MAP.md` line 8 (`quiet-development/plumb`); design-to-board on macOS `python3` 3.9 (pin a version or say so in the SKILL) | T2-r5 step 1 PR | ~40K | done | Rich, 2026-12-14: before T2-r5-prep. PR #66 (`fix/t2-tidy-1`), waiting on Rich. design-to-board 0.6.1 runs through `uv` (T2-D27); wayfinder's `settled_terms_check.py` runs on 3.9, so wayfinder does not change |
 | T2-tidy-2 | plumb and sandbox hygiene, from Rich's queue: plumb README wording vs the glossary (a plumb patch); the sandbox's stale branch `feat/plumb-generated-configs` (Rich says delete or keep); rulings on import-linter pin drift, nested service packages and targeted exemptions, each made a work item or dropped | T2-tidy-1 | ~60K | done | Rich, 2026-12-14: before T2-r5-prep. Done 2026-12-14: plumb PR #4; sandbox branch deleted; T2-D28–T2-D30, work items T2-pin, T2-plumb-nest, T2-plumb-target |
-| T2-tidy-3 | Open rulings and board-session Choices, from Rich's queue: #41's three format questions (one ruling); `/ask-juval` on check 30 with a v1 previous revision; the DB-D22 addition; Eric's T2-gloss residuals; the Choice field in the 2026-12-09 (two) and 2026-12-10 board sessions | T2-tidy-2 | ~60K | todo | Rich, 2026-12-14: before T2-r5-prep. Builds nothing a ruling makes; a ruling that needs a build becomes a work item |
+| T2-tidy-3 | Open rulings and board-session Choices, from Rich's queue: #41's three format questions (one ruling); `/ask-juval` on check 30 with a v1 previous revision; the DB-D22 addition; Eric's T2-gloss residuals; the Choice field in the 2026-12-09 (two) and 2026-12-10 board sessions | T2-tidy-2 | ~60K | done | Rich, 2026-12-14: before T2-r5-prep. Builds nothing a ruling makes; a ruling that needs a build becomes a work item |
 | T2-r5-prep | The T2-owned gaps from T2-r5's dependency check: (a) seed the sandbox's glossary (T2-D6 (7)) through an App-authored sandbox PR; (b) draft the CODEOWNERS lines for `/.squadra/` and `/squadra.toml` for Rich's admin step (T2-D15 (5)); (c) write the Claude-session credential rule (T2-D15 (2), (4) (b1)): the standard way a Claude session gets the App's installation token, never `gh`'s login | T2-r5 step 1, T2-tidy-3 | ~60K | todo | Proposed 2026-12-14 (T2-r5 step 1); Rich's yes is in his queue. squadra's gaps (SQ13, delivery through merges) stay on squadra's ledger |
 | T2-pin | Sandbox: the fixture test runs plumb's `lint-imports` at the workflow's plumb tag (`uvx --from git+https://github.com/quiet-development/plumb@<tag> lint-imports`, the tag in a workflow-level `env:`); `import-linter` leaves the sandbox's `pyproject.toml` and lockfile. Test: `uv run pytest -q` green locally and in CI, and a planted bad import still fails. App-authored sandbox PR (T2-D15) | — | ~15K | todo | T2-D28. Low priority; before or with the next plumb tag bump. If uvx can't run plumb's `lint-imports` at the tag, plumb exposes it first (a plumb item) |
 | T2-plumb-nest | plumb: the layout reader rejects a service package inside another service package or inside an exemption package (exit 2); the message names both packages and the remedy (peers, or the outer becomes a grouping package). `_grouping_packages`' docstring states the invariant; fixtures per layer assert exit 2 from `config --check` and `conformance`; one README line. App-authored plumb PR and a tag | — | ~25K | todo | T2-D29. Before gswa-backend moves to plumb |
 | T2-plumb-target | plumb: an exemption declares its targets ("this package may import X, for this reason"); the generator allows it only on those edges. Layout schema change, a minor version; reopens Exemption (T2-D24) through the domain-modeling skill | the first real exemption proposed, after Juval's test (a queue, Pub/Sub or relocation doesn't remove the need) | ~40–60K | blocked | T2-D30 |
+| T2-D31 | **Six format rulings (Juval).** (1) A blank Contracts Input is legal on every layer and means the operation takes nothing; DESIGN-FORMAT says so; no check reads Input. (2) Three or more contracts on a service warn, never fail ("The guideline is one or two contracts per service"). (3) A `Calls` entry may not name its own service: it fails once, as a malformed declaration, and check 28 skips self-loops. (4) When the previous revision's `format` is `wayfinder-design/1`, check 30 skips every clause that compares against a cell v1 did not have (the stranded-`Calls` clause); the other clauses apply, and every v1 Services row is a declaring row. v1 had `Introduced in` (`94a0a5a^`), so "blank stays blank" applies. Known gap: the first v2 revision's stranded `Calls` is checked by nothing but Publish's "in doubt, leave it out". (5) DB-D22 adds: an exemption's reason names the need the closed rules don't yet meet, and the in-rules remedy if one is known; review enforces it, never plumb. (6) Eric's residuals are not known gaps: Contract drops its count (wording T2-D32); Clients are outside the operations surface and Not checked is unchanged. Builds: T2-fmt | ruled 2026-12-15 (Rich, T2-tidy-3: all six adopted) | Juval, `~/Code/board-knowledge/sessions/2026-12-14-juval-t2-format-six-rulings.md` (mode: method) |
+| T2-D32 | **A Client has no contracts (Eric).** Contract: "A named set of operations a service offers other services. For each service, the latest cleared design document with Contracts rows for it holds." Contract module ends "A Client has no contract module and no contracts, since no call edge reaches it"; Type pair: "Utilities have none"; Conformance check's third surface: "operations in contract modules against declared operations". No new term. DESIGN-FORMAT drops Client from the Contracts layer table; a Client's Contracts row fails; check 22 exempts Clients. plumb's spec states the operations surface's population. Migration: the cleared sandbox skeleton's Console row goes in its next revision. Builds: T2-fmt, T2-plumb-scope | ruled 2026-12-15 (Rich, T2-tidy-3: adopted with the migration) | Eric, `~/Code/board-knowledge/sessions/2026-12-15-eric-contract-wording-client-rows.md` (mode: method). His blocking question, answered from the sandbox: one cleared document has a Client row (`skeleton.md`, Console); check 22 needed an exemption |
+| T2-fmt | Build T2-D31 and T2-D32 in claude-skills. DESIGN-FORMAT: Input blank means "takes nothing"; the contract-count sentence; Client leaves the Contracts layer table; check 20 (or the check that resolves `Calls`) fails a self-named `Calls` entry; check 28 skips self-loops; check 22 exempts Clients and a Client's Contracts row fails; check 30 skips clauses on cells the previous revision's `format` (v1) lacked, v1 rows are declaring rows. design-to-board: the same checks plus a warning at three or more contracts per service, with Juval's self-entry fixture (fails exactly once). wayfinder: check 30's text. GLOSSARY: Contract, Contract module, Type pair, Conformance check as Eric worded them (with the bloat guard's pruning pass) | T2-tidy-3 | ~70K | todo | Proposed 2026-12-15 (T2-tidy-3). The sandbox skeleton's Console Contracts row is deleted in that document's next revision (migration note, T2-D32) |
+| T2-plumb-scope | plumb: the conformance check's spec states the operations surface's population (services with a contract module); a service with no contract module gets no record; one with a contract module and no Contracts rows is Not checked. Eric's fixture: one Client (no record) and one row-less referenced service with a contract module (one Not checked). App-authored plumb PR | T2-fmt | ~30K | todo | Proposed 2026-12-15 (T2-tidy-3, T2-D32) |
 
 ## T2-r5 dependency check (2026-12-14)
 
@@ -582,3 +596,4 @@ Sessions before S0 (T2c-R, T2c-R2, T2c-J) are logged in
 | T2-r5 | 2026-12-14 | T2-r5 step 1 · dependency check (branch `docs/t2-r5`) | Precondition met (#63, #64 merged). Checked the 12 entries in T2-r5's "Depends on" cell against the ledger, the sandbox's `main` (GitHub API) and squadra's `main` ledger: 6 met, 5 unmet (squadra delivery through merges, SQ13, sandbox CODEOWNERS, Claude-session credential rule, sandbox glossary), 1 undecided (SQ13 (c2)). Stopped as the handoff says; T2-r5 `blocked`. Proposed T2-r5-prep for the three T2-owned gaps; handoff `handoffs/T2-r5-prep-gaps.md` (local, HD1). PR #65. Rich: T2-tidy-1, -2, -3 first (handoffs written, local); four queue items found already done and closed |
 | T2-tidy-1 | 2026-12-14 | T2-tidy-1 · small fixes in this repo (branch `fix/t2-tidy-1`) | Precondition met (#65 merged). `GLOSSARY-MAP.md` line 8 now names `quiet-development/plumb`; the ledger's `rinman24/plumb` mentions are history and stay. design-to-board on macOS `python3` 3.9: Rich chose a pinned interpreter (T2-D27); the SKILL runs `uv run --no-project --python '>=3.11'`, the script stops with exit 2 on older Python, 0.6.1. The first test passed with the old Run line too (`uvx pytest` puts a 3.11 `python3` on PATH); it now puts a Python older than 3.11 first on PATH, and each new test fails when its fix is undone. wayfinder's check runs on 3.9 (exit 0 on the real `GLOSSARY-SETTLED.md`), no change. 246 + 29 tests pass. PR #66. `/code-review high`: five nits; four fixed (uv's own exit 2 and a missing `uv` (127) in the SKILL's exit list, the old-Python test split so it skips with a reason, a pasteable command in the message), one kept (row `done` at PR time, as T2-cmp did); 247 + 29 pass |
 | T2-tidy-2 | 2026-12-14 | T2-tidy-2 · plumb and sandbox hygiene (branch `docs/t2-tidy-2`) | Precondition met (#66 merged). plumb README: read `rules_engine.py` first (`_with_exemptions` feeds every "no X → X" rule and twin, Client → Client too; "no calls up" and no Client → Engine/ResourceAccess get none), then plumb PR #4 (App-authored, no tag). Sandbox branch `feat/plumb-generated-configs`: head `ead63e1` = #22's head, 0 ahead of `main`; Rich said delete; the App deleted it. Rich sent pin drift and nested packages to `/ask-juval` (two blind consults in parallel); Juval's four blocking questions answered from the repos; Rich took both recommendations (T2-D28, T2-D29) and a gated work item for targeted exemptions (T2-D30). New rows T2-pin, T2-plumb-nest, T2-plumb-target. T2-tidy-3's handoff unchanged |
+| T2-tidy-3 | 2026-12-15 | T2-tidy-3 · open rulings and board-session Choices (branch `docs/t2-tidy-3`) | Precondition met (#67 merged). Item 1 was already done: the three Choices were in board-knowledge `9e72baf`, pushed; queue ticked. Rich put items 2–5 to one `/ask-juval` (six questions, one bundle) and Juval's 6(b) branch and the Contract wording to `/ask-eric`. Juval's open fact (did v1 have `Introduced in`?) and Eric's blocking question (a cleared Client Contracts row?) answered from git history and the sandbox before Rich ruled. Rich adopted all six (T2-D31) and Eric's edits with the migration (T2-D32). DB-D22 gains the exemption-reason sentence (the sandbox root's reason passes it unedited). New rows T2-fmt, T2-plumb-scope. Two board-knowledge session files committed | `T2-r5-prep-gaps.md` (unchanged precondition: T2-tidy-3) |
