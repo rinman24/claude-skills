@@ -545,3 +545,16 @@ design-to-board (`docs/design-to-board/LESSONS-LEARNED.md`) still apply.
 - **A handoff's "Rich decides" can become "ask the board".** Rich sent items
   4 and 5 to Juval, then to Eric. Offer the consult as an option when you
   ask for a ruling.
+
+## 2026-12-15 · T2-fmt
+
+- **When a check starts to reject a row, find the other checks that read the
+  same row.** A Client Contracts row failed check 22 and also check 23. "One
+  defect, one finding" needed a skip in check 23 that the ruling did not name.
+- **When a check changes, read the Publish step that writes what it reads.**
+  Publish told wayfinder to write Contracts rows for each new service, so a
+  new Client would have failed the new check 22.
+- **Undo each fix alone with a short script.** Seven one-line reversals, run
+  against two test files, took under a minute and proved each guard. Run them with
+  `PYTHONDONTWRITEBYTECODE=1`: a same-size edit restored in the same second
+  leaves a stale `.pyc`, and a later run fails on code that is correct.
