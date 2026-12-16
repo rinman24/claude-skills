@@ -443,6 +443,9 @@ End:
 - [ ] Then start T2-plumb-nest from `~/Code/claude-skills/docs/t2-decomposition/handoffs/T2-plumb-nest.md`:
   its plumb PR, then the `v0.4.0` tag for both changes (T2-D33 (3)). Then
   T2-pin, then T2-r5-prep.
+- [ ] Start T2-wf-triage when you choose, from
+  `~/Code/claude-skills/docs/t2-decomposition/handoffs/T2-wf-triage.md`. It
+  blocks nothing.
 - [x] Start T2-tidy-1, then T2-tidy-2, then T2-tidy-3, each after the one before
   merges. All merged by 2026-12-15 (#66, #67, #68). Handoffs (local, HD1) in
   `/Users/richinman/Code/claude-skills/docs/t2-decomposition/handoffs/`:
@@ -486,6 +489,7 @@ End:
 | T2-fmt | Build T2-D31 and T2-D32 in claude-skills. DESIGN-FORMAT: Input blank means "takes nothing"; the contract-count sentence; Client leaves the Contracts layer table; check 16 (where `Calls` entries resolve against Services rows) fails a self-named `Calls` entry, and check 20 no longer passes a self-call; check 28 skips self-loops; check 22 exempts Clients and a Client's Contracts row fails; check 30 skips clauses on cells the previous revision's `format` (v1) lacked, v1 rows are declaring rows. design-to-board: the same checks plus a warning at three or more contracts per service, with Juval's self-entry fixture (fails exactly once). wayfinder: check 30's text. GLOSSARY: Contract, Contract module, Type pair, Conformance check as Eric worded them (wording only, no new term, so no pruning pass) | T2-tidy-3 | ~70K | done | Built 2026-12-15 on `feat/t2-fmt` (design-to-board 0.7.0, wayfinder 0.7.0). Proposed 2026-12-15 (T2-tidy-3). The sandbox skeleton's Console Contracts row is deleted in that document's next revision (migration note, T2-D32). Handoff `T2-fmt-build.md` (local) |
 | T2-plumb-scope | plumb: the conformance check's spec states the operations surface's population (services with a contract module); a service with no contract module gets no record; one with a contract module and no Contracts rows is Not checked. Eric's fixture: one Client (no record) and one row-less referenced service with a contract module (one Not checked). App-authored plumb PR | T2-fmt | ~30K | done (PR open) | Proposed 2026-12-15 (T2-tidy-3, T2-D32). plumb today gives every Client a Not checked record (`surfaces_engine._operations`), so this is code and a tag, which T2-pin follows. Open point: `_operations` reads declaring rows only (T2-D22 (10)), so Eric's row-less referenced service is never visited. Ruled 2026-12-16: T2-D33. Built: plumb PR #5 (`e713064`, `dc5fe7e`), no tag; the tag comes after T2-plumb-nest |
 | T2-plumb-latest | plumb: for a declaring service with no Contracts rows in the checked document, compare its operations with the latest cleared document that has rows for it (T2-D21 (2)), in place of the Not checked record that names the other documents | T2-plumb-scope | — | todo | T2-D33 (2). Due before the conformance check on the first map that touches an existing service without Contracts rows |
+| T2-wf-triage | claude-skills: triage the 17 findings of a `/code-review high` that read claude-skills PR #5 (the wayfinder port, merged 2026-10-09) by mistake. Check each one against `main`; then each becomes a fix, a work item, a question for Rich, or is dropped with its reason. Files: wayfinder, domain-modeling and prototype skills, three docs | — | ~40K | todo | Rich, 2026-12-16 (T2-plumb-scope). The findings are in `T2-wf-triage.md` (local). Spot check: the wayfinder runbook still installs three plugins (line 68) before it adds the marketplace (line 86) |
 
 ## T2-r5 dependency check (2026-12-14)
 
