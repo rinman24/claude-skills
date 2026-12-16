@@ -14,6 +14,7 @@ STATUS = "status: cleared"
 PROVING_PATH = "- Proving path: invoicing, I1–I4"
 MANAGER_CALLS = "| I1 | InvoiceAccess, OrderAccess, Clock |"
 PORTAL_ROW = "| PortalClient | Client | | | InvoiceManager |"
+ORDER_ROW = "| OrderAccess | ResourceAccess | | | none |"
 CLOCK_ROW = "| Clock | Utility | | | |"
 RAISE = "| raise invoice | DeliveryCommand | InvoiceResult | Command→Result |"
 STORE = "| store invoice | InvoiceSpec | | Spec |"
@@ -54,6 +55,9 @@ FAILING = {
     "check 15 (malformed Kind), unknown row": ((I1_KIND, "| foundation → I2, I3, I9 |"),),
     "check 15 (malformed Kind), cross-map foundation": ((I1_KIND, "| foundation → I2, billing:I3 |"),),
     "check 16": ((MANAGER_CALLS, "| I1 | InvoiceAccess, OrderAccess, Clock, TaxAccess |"),),
+    "check 16, a service naming itself": ((ORDER_ROW, "| OrderAccess | ResourceAccess | | | OrderAccess |"),),
+    "check 16, a Manager naming itself queued": ((MANAGER_CALLS, "| I1 | InvoiceAccess, OrderAccess, Clock, InvoiceManager (queued) |"),),
+    "check 16, a Manager naming itself unqueued": ((MANAGER_CALLS, "| I1 | InvoiceAccess, OrderAccess, Clock, InvoiceManager |"),),
     "check 17": ((CLOCK_ROW, "| Clock | | | | |"),),
     "check 18": (("| OrderAccess | ResourceAccess | | | none |", "| OrderAccess | ResourceAccess | | | |"),),
     "check 19": ((CLOCK_ROW, "| Clock | Utility | | | none |"),),
@@ -66,6 +70,7 @@ FAILING = {
     "check 21": ((PORTAL_ROW, "| PortalClient | Client | | | InvoiceManager, Clock |"), (CLOCK_ROW, "| Clock | Utility | what time it is | I4 | none |"), (STORE, STORE + "\n| Clock | Time | now | | Instant | |"), ("| I4 | Raise on delivery: a delivery raises an invoice | vertical (B1) | | InvoiceManager, OrderAccess |", "| I4 | Raise on delivery: a delivery raises an invoice | vertical (B1) | | Clock, OrderAccess |")),
     "check 22, new service without operations": (("| InvoiceAccess | InvoiceStore " + STORE + "\n", ""), ("| InvoiceAccess | InvoiceStore " + FIND + "\n", "")),
     "check 22, operations on a referenced row": ((STORE, STORE + "\n| Clock | Time | now | | Instant | |"),),
+    "check 22, operations on a Client": ((STORE, STORE + "\n| PortalClient | Portal | show invoices | InvoiceQuery | InvoicePage | |"),),
     "check 23, type pair the Layer doesn't allow": ((FIND, "| find invoices | InvoiceSpec | InvoiceRows | Facts→Plan |"),),
     "check 23, blank type pair on a Manager": ((RAISE, "| raise invoice | DeliveryCommand | InvoiceResult | |"),),
     "check 23, Spec with an Output": ((STORE, "| store invoice | InvoiceSpec | InvoiceRows | Spec |"),),
@@ -196,6 +201,23 @@ def test_operation_count_warns_at_12_and_again_at_20(extra, expected, make_docum
     assert all(line.startswith("warning (operation count) · InvoiceAccess · ") for line in result.warnings)
 
 
+def _contracts(count: int) -> str:
+    return "".join(f"\n| InvoiceAccess | Extra{n} | file invoice v{n} | InvoiceSpec | | Spec |" for n in range(count))
+
+
+@pytest.mark.parametrize(("extra", "expected"), [
+    (1, []),
+    (2, ["has 3 contracts (`InvoiceStore`, `Extra0`, `Extra1`)"]),
+    (3, ["has 4 contracts (`InvoiceStore`, `Extra0`, `Extra1`, `Extra2`)"]),
+])
+def test_contract_count_warns_at_3(extra, expected, make_document, validate) -> None:
+    result = validate(make_document((FIND, FIND + _contracts(extra))))
+
+    assert result.valid
+    assert [line.split(" · ")[2].split(";")[0] for line in result.warnings] == expected
+    assert all(line.startswith("warning (contract count) · InvoiceAccess · ") for line in result.warnings)
+
+
 def test_crud_verb_warns(make_document, validate) -> None:
     result = validate(make_document((STORE, "| create invoice | InvoiceSpec | | Spec |"), (FIND, "| get invoices | InvoiceSpec | InvoiceRows | Spec→Rows |")))
 
@@ -230,6 +252,36 @@ def test_check_22_reports_contracts_only_services_in_table_order(make_document, 
     ))
 
     assert [(f.check, f.row) for f in result.failures if f.check == "check 22"] == [("check 22", "Zeta"), ("check 22", "Alpha")]
+
+
+def test_a_new_client_needs_no_contracts_rows(make_document, validate) -> None:
+    """T2-D32: a Client has no contracts, so check 22 asks a new one for none."""
+    result = validate(make_document((PORTAL_ROW, "| PortalClient | Client | how invoices are shown | I3 | InvoiceManager |")))
+
+    assert result.valid, [failure.line() for failure in result.failures]
+
+
+def test_a_client_with_contracts_rows_fails_once(make_document, validate) -> None:
+    """One finding however many rows there are; check 23 has no type pair to ask a Client for."""
+    result = validate(make_document((STORE, STORE
+        + "\n| PortalClient | Portal | show invoices | InvoiceQuery | InvoicePage | Query→Result |"
+        + "\n| PortalClient | Portal | pay invoice | PayCommand | | |")))
+
+    assert [(f.check, f.row, f.reason) for f in result.failures] == [
+        ("check 22", "PortalClient", "is a Client but has Contracts rows; a Client has no contracts"),
+    ]
+
+
+@pytest.mark.parametrize("edit", [
+    (ORDER_ROW, "| OrderAccess | ResourceAccess | | | OrderAccess |"),
+    (MANAGER_CALLS, "| I1 | InvoiceAccess, OrderAccess, Clock, InvoiceManager |"),
+])
+def test_a_self_named_call_fails_exactly_once(edit, make_document, validate) -> None:
+    """T2-D31 (3): a malformed declaration, not a call edge, so check 20 has nothing to add."""
+    result = validate(make_document(edit))
+
+    assert [f.check for f in result.failures] == ["check 16"]
+    assert "names the service itself" in result.failures[0].reason
 
 
 def test_check_20_names_the_call_up(make_document, validate) -> None:

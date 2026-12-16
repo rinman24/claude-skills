@@ -45,12 +45,12 @@ class TypePair(StrEnum):
 
 
 # The type pairs each Layer allows (DESIGN-FORMAT, Sections, Contracts); Utility and Client leave it blank.
+# No Client: it has no contracts, so check 22 fails its Contracts rows (T2-D32).
 TYPE_PAIRS_BY_LAYER: Mapping[str, tuple[TypePair, ...]] = {
     MANAGER: (TypePair.COMMAND_TO_RESULT, TypePair.QUERY_TO_RESULT),
     ENGINE: (TypePair.FACTS_TO_PLAN,),
     RESOURCE_ACCESS: (TypePair.SPEC_TO_ROWS, TypePair.SPEC),
     UTILITY: (),
-    CLIENT: (),
 }
 
 EXIT_VALID = 0

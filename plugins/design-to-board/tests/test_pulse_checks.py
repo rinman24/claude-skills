@@ -142,6 +142,17 @@ def test_cycle_through_a_stranded_manager_is_not_check_28(make_pulsed_document, 
     assert [line.split(" · ")[:2] for line in result.warnings] == [["warning (stranded callee)", "InvoiceManager"]]
 
 
+@pytest.mark.parametrize("edit", [
+    ("| InvoiceAccess, PricingEngine, AuditLog |", "| InvoiceAccess, PricingEngine, AuditLog, InvoiceManager (queued) |"),
+    ("| what time it is | I3 | none |", "| what time it is | I3 | Clock |"),
+])
+def test_a_new_pulsed_service_naming_itself_fails_exactly_once(edit, make_pulsed_document, validate) -> None:
+    """T2-D31 (3): check 16 reports it; check 28 doesn't call a self-loop a cycle."""
+    result = validate(make_pulsed_document(edit))
+
+    assert [f.check for f in result.failures] == ["check 16"], _lines(result)
+
+
 @pytest.mark.parametrize(("edges", "expected"), [
     ({"A": ["B"], "B": ["A", "C"], "C": ["B"]}, [["A", "B", "C"]]),
     ({"A": ["B"], "B": ["A"], "C": ["D"], "D": ["C"]}, [["A", "B"], ["C", "D"]]),
@@ -187,6 +198,16 @@ def test_stranded_service_without_contracts_fails_check_22(make_pulsed_document,
     result = validate(make_pulsed_document(*STRANDED_ENGINE[:2]))
 
     assert [(f.check, f.row) for f in result.failures] == [("check 22", "StrandedEngine")]
+
+
+def test_stranded_client_has_no_contracts_rows(make_pulsed_document, validate) -> None:
+    """T2-D32: rows an earlier revision has for a Client are dropped, not kept as for other stranded services."""
+    edits = _stranded("KioskClient", "Client", "| KioskClient | Kiosk | show invoices | InvoiceQuery | InvoicePage | |")
+    kept = validate(make_pulsed_document(*edits))
+    dropped = validate(make_pulsed_document(*edits[:2]))
+
+    assert [(f.check, f.row) for f in kept.failures] == [("check 22", "KioskClient")], _lines(kept)
+    assert dropped.valid, _lines(dropped)
 
 
 def test_replacement_introducer_passes_beside_a_withdrawn_toucher(make_pulsed_document, validate) -> None:

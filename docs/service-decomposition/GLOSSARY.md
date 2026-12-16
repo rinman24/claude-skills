@@ -48,11 +48,11 @@ A Manager with no sequence to encapsulate, existing only to satisfy the guidelin
 ### Contracts
 
 **Contract**:
-A named set of a service's public operations; a service has one or two. For each service, the latest cleared design document with Contracts rows for it holds.
+A named set of operations a service offers other services. For each service, the latest cleared design document with Contracts rows for it holds.
 _Avoid_: interface, API
 
 **Contract module**:
-The module the service layout names as a service's `contract`; it holds the service's contracts and is the only part of the service a call edge lets another service import. A Client has contracts but no contract module, since no call edge reaches it.
+The module the service layout names as a service's `contract`; it holds the service's contracts and is the only part of the service a call edge lets another service import. A Client has no contract module and no contracts, since no call edge reaches it.
 
 **Implementation module**:
 Any module in a service's package other than its contract module.
@@ -62,7 +62,7 @@ One entry on a contract: a domain verb, an input type and an output type.
 _Avoid_: method, endpoint
 
 **Type pair**:
-The input→output kinds an operation's layer requires: Manager Command→Result or Query→Result, Engine Facts→Plan, ResourceAccess Spec→Rows, or Spec alone for a write that returns nothing. Utilities and Clients have none.
+The input→output kinds an operation's layer requires: Manager Command→Result or Query→Result, Engine Facts→Plan, ResourceAccess Spec→Rows, or Spec alone for a write that returns nothing. Utilities have none.
 _Avoid_: signature
 
 **Contract change**:
@@ -111,7 +111,7 @@ The config check's finding: the committed generated config no longer matches the
 ### Conformance once per delivered map
 
 **Conformance check**:
-The check that runs once per delivered map and compares the repo with the design document on three surfaces: modules against Services, import edges against declarations, public operations against declared operations.
+The check that runs once per delivered map and compares the repo with the design document on three surfaces: modules against Services, import edges against declarations, operations in contract modules against declared operations.
 _Avoid_: reconciliation, reconciliation diff, reconcile, as-built check
 
 **Match**:
