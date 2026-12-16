@@ -561,3 +561,19 @@ design-to-board (`docs/design-to-board/LESSONS-LEARNED.md`) still apply.
 - **Grep the format for each sentence that keeps old rows.** "Stays as in the
   previous revision" carried a Client's Contracts rows into a revision whose
   checks reject them. A new rejection needs a "drop the old rows" rule.
+
+## 2026-12-16 · T2-plumb-scope
+
+- **`gh repo clone` can make an SSH remote, and then the App's token does
+  nothing on a push.** The credential helper applies to HTTPS only, so plumb
+  #5's branch was pushed as `rinman24`. After the clone, set the remote to
+  `https://github.com/<owner>/<repo>.git`; after the push, check the actor with
+  `gh api repos/<r>/activity`.
+- **Two readings of a rule can both be wrong.** I showed Rich (A) or (B); Juval
+  took (B) with a limit. Ask which rows give the reader something to act on,
+  and write the case table, before you choose a loop.
+- **A new test must pass before you read its mutation result.** My last test
+  already failed (its service was not in `Touches`, so the row was a referenced
+  row), and its reversal "failed one test" for that reason.
+- **Run the candidate against the sandbox before the PR.** A shallow clone and
+  `plumb ... --root <clone>` took seconds and met the tag condition early.
