@@ -600,3 +600,18 @@ design-to-board (`docs/design-to-board/LESSONS-LEARNED.md`) still apply.
 - **This checkout has no git identity.** Use the author of the earlier ledger
   commits (`git log -1 --format='%an <%ae>'`) with `git -c user.name= -c
   user.email=`.
+
+## 2026-12-16 · T2-pin
+
+- **A tool run through uvx doesn't see the target's package.** `uv run
+  lint-imports` found `sandbox` in the project's environment; the uvx run needs
+  `PYTHONPATH=src`. plumb's Action and the fixture test set it; the README's
+  local commands did not, and would have failed.
+- **When a tag must be in two places, let its reader check both.** `uses:` can't
+  read `env`, so a bump can miss one. The function that reads `PLUMB_TAG` also
+  compares it with the `uses:` lines, and needs no extra CI step.
+- **The App's token can't read check results.** `gh pr checks` fails with
+  "Resource not accessible by integration". Push and open the PR with the
+  App's token in a subshell, then read CI with the normal login.
+- **Put the uvx command in a shell function.** `P="uvx --from …"; $P plumb` fails
+  in zsh, for the reason in T2-plumb-nest's lesson.
