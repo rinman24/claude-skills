@@ -582,3 +582,21 @@ design-to-board (`docs/design-to-board/LESSONS-LEARNED.md`) still apply.
 - **When you handle one side of a mismatch, handle the other side.** I kept a
   record when the layout says Client and the document doesn't, and dropped the
   opposite case in silence. The review found it.
+
+## 2026-12-16 · T2-plumb-nest
+
+- **A fixture that fails first can show the defect itself.** Before the code,
+  `conformance` reported "0 surplus" on a nested layout: the silent pass the
+  ruling named, seen in the test output.
+- **A rule about "inside" leaves out "equal".** T2-D29 rejects a package inside
+  another; the review found the same package named twice, and an exemption
+  inside a service. When you build a partition rule, probe each pair of roles,
+  with equal and inside, before the PR.
+- **Confirm each review finding with a probe layout before you report it.** Four
+  small layouts took one command each and showed which check passes and which
+  fails. Each probe also needs a control (the same import outside the exemption).
+- **zsh doesn't split `$a` into words.** `uv run plumb $a` with `a="config
+  --check"` passed one argument. Write each command out, or use an array.
+- **This checkout has no git identity.** Use the author of the earlier ledger
+  commits (`git log -1 --format='%an <%ae>'`) with `git -c user.name= -c
+  user.email=`.
