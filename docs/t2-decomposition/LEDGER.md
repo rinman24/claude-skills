@@ -453,7 +453,12 @@ End:
   (`build/t2-pin-plumb-v0.4.0`, App-authored),
   https://github.com/quiet-development/squadra-sandbox/pull/25: plumb
   `v0.4.0`, and the fixture test runs plumb's `lint-imports` (T2-D28). CI green.
-- [ ] Review and merge the T2-pin ledger PR (`docs/t2-pin`).
+- [ ] Review and merge the T2-pin ledger PR (#73, `docs/t2-pin`).
+- [ ] Rule on how a Claude session reads CI (T2-D15 (2); `/code-review high` on
+  #73). The App's token gets 403 on check runs, Actions runs and commit
+  statuses. Options: give the App read access to Checks and Actions (your admin
+  step, T2-D15 (5)), or you read CI. The session protocol's End step 5 also
+  pushes ledger branches with `gh`'s login. T2-r5-prep (c) writes the rule.
 - [ ] Then start T2-r5-prep from
   `~/Code/claude-skills/docs/t2-decomposition/handoffs/T2-r5-prep-gaps.md`.
 - [ ] When T2-plumb-dup starts: does (c) or (d) go to `/ask-juval` first? They

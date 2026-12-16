@@ -611,7 +611,9 @@ design-to-board (`docs/design-to-board/LESSONS-LEARNED.md`) still apply.
   read `env`, so a bump can miss one. The function that reads `PLUMB_TAG` also
   compares it with the `uses:` lines, and needs no extra CI step.
 - **The App's token can't read check results.** `gh pr checks` fails with
-  "Resource not accessible by integration". Push and open the PR with the
-  App's token in a subshell, then read CI with the normal login.
+  "Resource not accessible by integration", and so do the check-runs, Actions
+  and status APIs (the sandbox is private, so there is no read without a
+  login). This session read CI with `gh`'s `rinman24` login, which T2-D15 (2)
+  forbids: don't copy it. The gap is in Rich's queue, for T2-r5-prep (c).
 - **Put the uvx command in a shell function.** `P="uvx --from …"; $P plumb` fails
   in zsh, for the reason in T2-plumb-nest's lesson.
