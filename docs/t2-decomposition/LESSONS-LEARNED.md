@@ -577,3 +577,8 @@ design-to-board (`docs/design-to-board/LESSONS-LEARNED.md`) still apply.
   row), and its reversal "failed one test" for that reason.
 - **Run the candidate against the sandbox before the PR.** A shallow clone and
   `plumb ... --root <clone>` took seconds and met the tag condition early.
+- **Give `/code-review` the full PR URL for a PR in another repo.** `#5` in a
+  claude-skills session reviewed claude-skills #5 (merged in October).
+- **When you handle one side of a mismatch, handle the other side.** I kept a
+  record when the layout says Client and the document doesn't, and dropped the
+  opposite case in silence. The review found it.
