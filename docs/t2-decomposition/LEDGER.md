@@ -461,7 +461,9 @@ End:
   subfolders. Reproduced: an Engine -> Engine import below such a folder passes
   ruff and the composition rules. The test, in
   `tests/test_bad_import_fixtures.py`: every folder from `src/sandbox/` down to
-  a `.py` file has an `__init__.py` (probed: it catches this case). Proposed for
+  a `.py` file has an `__init__.py` (probed: it catches this case), and `src/`
+  holds no tracked path outside `sandbox/` (a second top-level package that
+  passes an import on hides it from both rule sets; reproduced). Proposed for
   T2-r5-prep (b), as an App-authored sandbox PR.
 - [ ] Rule on how far the sandbox's required check must resist a PR that tries to
   get past it (pre-existing; `/code-review high` on sandbox #25 and #73). A PR
@@ -472,11 +474,12 @@ End:
   no PR (not tested). A list of files to protect doesn't close it.
   Question for `/ask-juval` (T2-D1, T2-D15): is the check a guard against
   mistakes, or also against an agent that works around it? If mistakes only,
-  the package test above is enough. If both, one candidate is default-own:
-  CODEOWNERS starts with `* @rinman24`, then `/src/sandbox/` with no owner, and
-  a test fails if `src/` holds a tracked path outside `sandbox/`. It doesn't
-  cover a workflow on a branch with no PR. Not probed in a PR. Cost: each PR
-  outside `src/sandbox/` needs your review, squadra's included.
+  the package test above closes the cases found so far. If both, one candidate
+  is default-own: CODEOWNERS starts with `* @rinman24`, then `/src/sandbox/`
+  with no owner. Two known gaps stay: a workflow on a branch with no PR, and a
+  dynamic import (`importlib.import_module`) in `src/sandbox/`, which a static
+  import check can't see (reproduced). Not probed in a PR. Cost: each PR outside
+  `src/sandbox/` needs your review, squadra's included.
 - [ ] Rule on a ruleset for plumb's version tags (`/code-review high` on sandbox
   #25 and #73). plumb's two rulesets cover branches only, so a moved `v*` tag
   changes what the sandbox's required check runs with no sandbox PR. Also, uv
@@ -484,6 +487,12 @@ End:
   `@refs/tags/v0.4.0` takes the tag). Proposed: block an update or delete of
   `v*` tags, and block `v*` branches. How `uses:` resolves the same clash is not
   tested. Your admin step (T2-D15 (5)); T2-r5-prep drafts it.
+- [ ] Approve a plumb item: pin `grimp` as plumb pins `import-linter`
+  (`/code-review high` on #73). grimp builds the import graph, and plumb
+  `v0.4.0` leaves it to import-linter's range, so a grimp release can change the
+  required check with no tag change. Seen: the sandbox's lockfile had grimp
+  3.18 for the fixture test, and plumb at `v0.4.0` gets 3.21 today; sandbox #25
+  makes both run the same one. Proposed: in T2-plumb-dup's version (T2-D34).
 - [ ] Rule on how a Claude session reads CI (T2-D15 (2); `/code-review high` on
   #73). The App's token gets 403 on check runs, Actions runs and commit
   statuses. Options: give the App read access to Checks, Actions and Commit statuses
