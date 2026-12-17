@@ -618,8 +618,14 @@ design-to-board (`docs/design-to-board/LESSONS-LEARNED.md`) still apply.
 - **Put the uvx command in a shell function.** `P="uvx --from …"; $P plumb` fails
   in zsh, for the reason in T2-plumb-nest's lesson.
 - **uvx with a git tag fetches on every call, even with a warm cache.** Fifteen
-  calls made the required check depend on fifteen fetches. Resolve the tool once
-  per run. I saw the test go from 2 s to 13 s and reported it as a cost; a
+  calls made the required check depend on fifteen fetches. Get the tool once
+  per run, into an environment the test owns: a path inside uvx's environment is
+  gone after uvx exits under `UV_NO_CACHE`. I saw the test go from 2 s to 13 s and reported it as a cost; a
   slower test is a reason to look for the cause.
 - **Send one `/code-review` per message.** Two in one message ran as one review
   of the first PR.
+- **Test a guard with the other legal spellings.** The tag check passed my
+  reversal (an unquoted `uses:`) and missed a quoted one. Match each reference
+  to the thing, not the line's usual form.
+- **A fix made after a review needs its own review.** The second review found a
+  defect in the first review's fix.
