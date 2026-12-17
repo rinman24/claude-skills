@@ -454,25 +454,36 @@ End:
   https://github.com/quiet-development/squadra-sandbox/pull/25: plumb
   `v0.4.0`, and the fixture test runs plumb's `lint-imports` (T2-D28). CI green.
 - [ ] Review and merge the T2-pin ledger PR (#73, `docs/t2-pin`).
+- [ ] Approve a package test for the sandbox, whatever the next item's ruling
+  (pre-existing; `/code-review high` on #73). An ordinary mistake turns the
+  composition rules off: grimp drops everything below a folder with no
+  `__init__.py`, and ruff's INP001 says nothing if that folder holds only
+  subfolders. Reproduced: an Engine -> Engine import below such a folder passes
+  ruff and the composition rules. The test, in
+  `tests/test_bad_import_fixtures.py`: every folder from `src/sandbox/` down to
+  a `.py` file has an `__init__.py` (probed: it catches this case). Proposed for
+  T2-r5-prep (b), as an App-authored sandbox PR.
 - [ ] Rule on how far the sandbox's required check must resist a PR that tries to
-  get past it (pre-existing; three `/code-review high` runs on sandbox #25 and
-  #73). A PR that changes no owned path can turn the check green: a ruff or
-  pytest config file, an in-file `noqa`, a `#!` first line, `tests/__init__.py`
-  or `src/sitecustomize.py` (each reproduced); `uv.toml` (reproduced in part); a
-  second workflow that posts a check with the same name (not tested). A list of
-  files to protect doesn't close it: each review found one more.
-  Question 1 (`/ask-juval`, T2-D1 and T2-D15): is the check a guard against
+  get past it (pre-existing; `/code-review high` on sandbox #25 and #73). A PR
+  that changes no owned path can turn the check green: a ruff or pytest config
+  file, an in-file `noqa`, a `#!` first line, `tests/__init__.py` or
+  `src/sitecustomize.py` (each reproduced); `uv.toml` (reproduced in part); a
+  workflow that posts a check with the same name, in the PR or on a branch with
+  no PR (not tested). A list of files to protect doesn't close it.
+  Question for `/ask-juval` (T2-D1, T2-D15): is the check a guard against
   mistakes, or also against an agent that works around it? If mistakes only,
-  do nothing. Question 2, if both: the candidate is default-own. CODEOWNERS
-  starts with `* @rinman24`, then `/src/sandbox/` with no owner; an owned test
-  fails if `src/` holds a tracked path outside `sandbox/`, or a folder with
-  `.py` files has no `__init__.py`. Probed: that test catches the `#!` and
-  `sitecustomize` cases. Not probed: the CODEOWNERS pattern in a PR. Cost: each
-  PR outside `src/sandbox/` needs your review, squadra's included.
-- [ ] Rule on a tag ruleset for plumb that blocks an update or delete of `v*`
-  tags (`/code-review high` on sandbox #25). plumb's two rulesets cover branches
-  only, so a moved tag changes what the sandbox's required check runs with no
-  sandbox PR. Your admin step (T2-D15 (5)); T2-r5-prep drafts it.
+  the package test above is enough. If both, one candidate is default-own:
+  CODEOWNERS starts with `* @rinman24`, then `/src/sandbox/` with no owner, and
+  a test fails if `src/` holds a tracked path outside `sandbox/`. It doesn't
+  cover a workflow on a branch with no PR. Not probed in a PR. Cost: each PR
+  outside `src/sandbox/` needs your review, squadra's included.
+- [ ] Rule on a ruleset for plumb's version tags (`/code-review high` on sandbox
+  #25 and #73). plumb's two rulesets cover branches only, so a moved `v*` tag
+  changes what the sandbox's required check runs with no sandbox PR. Also, uv
+  takes a branch named `v0.4.0` before the tag (reproduced on a local repo;
+  `@refs/tags/v0.4.0` takes the tag). Proposed: block an update or delete of
+  `v*` tags, and block `v*` branches. How `uses:` resolves the same clash is not
+  tested. Your admin step (T2-D15 (5)); T2-r5-prep drafts it.
 - [ ] Rule on how a Claude session reads CI (T2-D15 (2); `/code-review high` on
   #73). The App's token gets 403 on check runs, Actions runs and commit
   statuses. Options: give the App read access to Checks, Actions and Commit statuses
@@ -523,7 +534,7 @@ End:
 | T2-tidy-1 | Small fixes in this repo, from Rich's queue: `GLOSSARY-MAP.md` line 8 (`quiet-development/plumb`); design-to-board on macOS `python3` 3.9 (pin a version or say so in the SKILL) | T2-r5 step 1 PR | ~40K | done | Rich, 2026-12-14: before T2-r5-prep. PR #66 (`fix/t2-tidy-1`), waiting on Rich. design-to-board 0.6.1 runs through `uv` (T2-D27); wayfinder's `settled_terms_check.py` runs on 3.9, so wayfinder does not change |
 | T2-tidy-2 | plumb and sandbox hygiene, from Rich's queue: plumb README wording vs the glossary (a plumb patch); the sandbox's stale branch `feat/plumb-generated-configs` (Rich says delete or keep); rulings on import-linter pin drift, nested service packages and targeted exemptions, each made a work item or dropped | T2-tidy-1 | ~60K | done | Rich, 2026-12-14: before T2-r5-prep. Done 2026-12-14: plumb PR #4; sandbox branch deleted; T2-D28–T2-D30, work items T2-pin, T2-plumb-nest, T2-plumb-target |
 | T2-tidy-3 | Open rulings and board-session Choices, from Rich's queue: #41's three format questions (one ruling); `/ask-juval` on check 30 with a v1 previous revision; the DB-D22 addition; Eric's T2-gloss residuals; the Choice field in the 2026-12-09 (two) and 2026-12-10 board sessions | T2-tidy-2 | ~60K | done | Rich, 2026-12-14: before T2-r5-prep. Builds nothing a ruling makes; a ruling that needs a build becomes a work item |
-| T2-r5-prep | The T2-owned gaps from T2-r5's dependency check: (a) seed the sandbox's glossary (T2-D6 (7)) through an App-authored sandbox PR; (b) draft the CODEOWNERS lines for `/.squadra/` and `/squadra.toml` for Rich's admin step (T2-D15 (5)), and, as Rich rules (his queue, 2026-12-16), what else the required check needs so that an unreviewed PR can't get past it, and a draft tag ruleset for plumb's `v*` tags; (c) write the Claude-session credential rule (T2-D15 (2), (4) (b1)): the standard way a Claude session gets the App's installation token, never `gh`'s login; it also settles how a session reads CI and how it pushes a ledger branch (the session protocol's End step 5) | T2-r5 step 1, T2-tidy-3 | ~60K | todo | Proposed 2026-12-14 (T2-r5 step 1); Rich's yes is in his queue. squadra's gaps (SQ13, delivery through merges) stay on squadra's ledger |
+| T2-r5-prep | The T2-owned gaps from T2-r5's dependency check: (a) seed the sandbox's glossary (T2-D6 (7)) through an App-authored sandbox PR; (b) draft the CODEOWNERS lines for `/.squadra/` and `/squadra.toml` for Rich's admin step (T2-D15 (5)), and, as Rich rules (his queue, 2026-12-16), the sandbox's package test, what else the required check needs so that an unreviewed PR can't get past it, and a draft ruleset for plumb's `v*` tags and branches; (c) write the Claude-session credential rule (T2-D15 (2), (4) (b1)): the standard way a Claude session gets the App's installation token, never `gh`'s login; it also settles how a session reads CI and how it pushes a ledger branch (the session protocol's End step 5) | T2-r5 step 1, T2-tidy-3 | ~60K | todo | Proposed 2026-12-14 (T2-r5 step 1); Rich's yes is in his queue. squadra's gaps (SQ13, delivery through merges) stay on squadra's ledger |
 | T2-pin | Sandbox: the fixture test runs plumb's `lint-imports` at the workflow's plumb tag (`uvx --from git+https://github.com/quiet-development/plumb@<tag> lint-imports`, the tag in a workflow-level `env:`); `import-linter` leaves the sandbox's `pyproject.toml` and lockfile. Test: `uv run pytest -q` green locally and in CI, and a planted bad import still fails. App-authored sandbox PR (T2-D15) | — | ~15K | done (PR open) | T2-D28. Goes with the sandbox's bump to plumb `v0.4.0` (one PR, handoff `T2-pin.md`, local). If uvx can't run plumb's `lint-imports` at the tag, plumb exposes it first (a plumb item). Built: sandbox PR #25 (`d2c74fb`, `a9f8250`, `9403a6b`), App-authored, CI green. The final form installs plumb at the tag into a temporary environment instead of uvx; plumb needs no item |
 | T2-plumb-nest | plumb: the layout reader rejects a service package inside another service package or inside an exemption package (exit 2); the message names both packages and the remedy (peers, or the outer becomes a grouping package). `_grouping_packages`' docstring states the invariant; fixtures per layer assert exit 2 from `config --check` and `conformance`; one README line. App-authored plumb PR and a tag | — | ~25K | done | T2-D29. Before gswa-backend moves to plumb. Rides in the same release as T2-plumb-scope, as a separate PR that also moves the version to `0.4.0` (T2-D33 (3), (4)). Handoff `T2-plumb-nest.md` (local). Built: plumb PR #6 (`9cda384`), merged `80c8d6d`; with #5, version `0.4.0`. Its review found four cases that T2-D29 doesn't rule on: T2-plumb-dup |
 | T2-plumb-dup | plumb: the layout reader rejects the layout cases that T2-D29 doesn't rule on, each with exit 2 in both checks: (a) two services with the same package; (b) an exemption with a service's package; (c) an exemption package inside a service package; (d) a service package inside the composition root's package. Fixtures per case and check, each written to fail first | T2-plumb-nest | ~20K | todo | Rich's request, 2026-12-16 (the `/code-review high` of plumb #6). Each was in plumb `main` before #6 and was found with a probe layout. (a): `config --check` passes; `conformance` reports only a modules surplus if no document declares the second service. (b): both checks exit 0, and the service's package is an allowed importer in every edge rule and is ignored by the service's layer independence rule. (c): code in the exempt subpackage imports another service's implementation, and `lint-imports` passes; the same import from a subpackage that is not exempt breaks the edge rule. (d): the composition root must sit directly under the root package, so `config` exits 2; `conformance` exits 0 and reports no surplus. A later minor version, not `v0.4.0` (T2-D34). Before gswa-backend moves to plumb. Open: does (c) or (d) go to `/ask-juval` first? They are not cases of one package with two roles |
