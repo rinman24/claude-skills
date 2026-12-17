@@ -600,3 +600,39 @@ design-to-board (`docs/design-to-board/LESSONS-LEARNED.md`) still apply.
 - **This checkout has no git identity.** Use the author of the earlier ledger
   commits (`git log -1 --format='%an <%ae>'`) with `git -c user.name= -c
   user.email=`.
+
+## 2026-12-16 · T2-pin
+
+- **A tool run through uvx doesn't see the target's package.** `uv run
+  lint-imports` found `sandbox` in the project's environment; the uvx run needs
+  `PYTHONPATH=src`. plumb's Action and the fixture test set it; the README's
+  local commands did not, and would have failed.
+- **When a tag must be in two places, let its reader check both.** `uses:` can't
+  read `env`, so a bump can miss one. The function that reads `PLUMB_TAG` also
+  compares it with the `uses:` lines, and needs no extra CI step.
+- **The App's token can't read check results.** `gh pr checks` fails with
+  "Resource not accessible by integration", and so do the check-runs, Actions
+  and status APIs (the sandbox is private, so there is no read without a
+  login). This session read CI with `gh`'s `rinman24` login, which T2-D15 (2)
+  forbids: don't copy it. The gap is in Rich's queue, for T2-r5-prep (c).
+- **Put the uvx command in a shell function.** `P="uvx --from …"; $P plumb` fails
+  in zsh, for the reason in T2-plumb-nest's lesson.
+- **uvx with a git tag fetches on every call, even with a warm cache.** Fifteen
+  calls made the required check depend on fifteen fetches. Get the tool once
+  per run, into an environment the test owns: a path inside uvx's environment is
+  gone after uvx exits under `UV_NO_CACHE`. I saw the test go from 2 s to 13 s and reported it as a cost; a
+  slower test is a reason to look for the cause.
+- **Send one `/code-review` per message.** Two in one message ran as one review
+  of the first PR.
+- **Test a guard with the other legal spellings.** The tag check passed my
+  reversal (an unquoted `uses:`) and missed a quoted one. Match each reference
+  to the thing, not the line's usual form.
+- **A fix made after a review needs its own review.** The second review found a
+  defect in the first review's fix.
+- **When each review finds one more bypass, stop adding to the list.** Two
+  versions of my "protect these files" proposal failed the next review, and so did
+  two versions of a package test. Ask first what the control is for, then state
+  the rule that must hold (for example, "`sandbox` imports only itself and its
+  dependencies"), not the cases that broke it.
+- **Run the tools you have on a new case before you design a test.** `plumb
+  conformance` already reported the undeclared package.
