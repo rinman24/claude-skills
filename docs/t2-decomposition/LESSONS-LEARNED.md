@@ -630,6 +630,9 @@ design-to-board (`docs/design-to-board/LESSONS-LEARNED.md`) still apply.
 - **A fix made after a review needs its own review.** The second review found a
   defect in the first review's fix.
 - **When each review finds one more bypass, stop adding to the list.** Two
-  versions of my "protect these files" proposal failed the next review. Ask first
-  what the control is for, then protect everything by default and name the
-  exception.
+  versions of my "protect these files" proposal failed the next review, and so did
+  two versions of a package test. Ask first what the control is for, then state
+  the rule that must hold (for example, "`sandbox` imports only itself and its
+  dependencies"), not the cases that broke it.
+- **Run the tools you have on a new case before you design a test.** `plumb
+  conformance` already reported the undeclared package.
