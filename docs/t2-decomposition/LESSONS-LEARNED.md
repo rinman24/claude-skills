@@ -629,3 +629,7 @@ design-to-board (`docs/design-to-board/LESSONS-LEARNED.md`) still apply.
   to the thing, not the line's usual form.
 - **A fix made after a review needs its own review.** The second review found a
   defect in the first review's fix.
+- **Before you protect a config file, list each file that can override it.**
+  `ruff.toml`, `pytest.ini` and an in-file `noqa` each got past the two paths I
+  proposed. A command in the owned workflow that ignores config is shorter than
+  the list.
