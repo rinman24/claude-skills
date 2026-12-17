@@ -617,3 +617,9 @@ design-to-board (`docs/design-to-board/LESSONS-LEARNED.md`) still apply.
   forbids: don't copy it. The gap is in Rich's queue, for T2-r5-prep (c).
 - **Put the uvx command in a shell function.** `P="uvx --from …"; $P plumb` fails
   in zsh, for the reason in T2-plumb-nest's lesson.
+- **uvx with a git tag fetches on every call, even with a warm cache.** Fifteen
+  calls made the required check depend on fifteen fetches. Resolve the tool once
+  per run. I saw the test go from 2 s to 13 s and reported it as a cost; a
+  slower test is a reason to look for the cause.
+- **Send one `/code-review` per message.** Two in one message ran as one review
+  of the first PR.
