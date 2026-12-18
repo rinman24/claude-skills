@@ -95,11 +95,27 @@ An import rule enforcing the call edges into one edge-enforced service; each suc
 A service in the service layout with no declaration is rules-only: it gets the composition rules only. From its first declaration it is edge-enforced.
 
 **Import-direction check**:
-The check that runs on every PR and fails on any import the generated config forbids.
+The check that runs on every PR and fails on any forbidden import.
 _Avoid_: architecture test (unqualified)
 
 **Forbidden import**:
-An import that breaks a composition rule or a call edge, or reaches an implementation module from anywhere but its own service and the composition root, unless an exemption allows it.
+An import that breaks a composition rule or a call edge, or reaches an implementation module from anywhere but its own service and the composition root, unless an exemption allows it; and any escaping import or dynamic import, which no exemption allows.
+
+**Escaping import**:
+An import in the target's package that resolves to a file in the repository outside that package.
+_Avoid_: closure, laundering
+
+**Dynamic import**:
+An import in the target's package made by a call (`importlib.import_module`, `__import__`, an `importlib.util` loader) rather than an import statement.
+_Avoid_: static (as a rule)
+
+**Unread file**:
+A `.py` file under the target's package that is not a module in the import graph; the import-direction check refuses a tree that has one.
+_Avoid_: coverage
+
+**Unplaced package**:
+A package under a layer that the service layout places as no service, exemption or grouping package. The import-direction check refuses a tree that has one; the conformance check reports it as a surplus.
+_Avoid_: undeclared package
 
 **Config check**:
 The check that runs on every PR and fails when the committed generated config differs from what plumb generates now.
@@ -107,6 +123,13 @@ _Avoid_: drift check, sync
 
 **Stale config**:
 The config check's finding: the committed generated config no longer matches the declarations and the service layout.
+
+**Finding**:
+What a check reports about the code: a forbidden import, a stale config, or a match, surplus or shortfall.
+
+**Refusal**:
+A check's exit 2: it names input it cannot evaluate (a malformed service layout, an unread file, an unplaced package). Never a finding and never a pass.
+_Avoid_: failure to evaluate, malformed input, error
 
 ### Conformance once per delivered map
 
@@ -133,7 +156,7 @@ _Avoid_: skipped, excluded, n/a, coverage
 ### Tool
 
 **plumb**:
-The tool that generates the config and runs the config check and the conformance check; target repos pin one of its tags.
+The tool that generates the config and runs the three checks; a target pins one plumb commit, named by its tag, and that commit locks every dependency that can change a verdict.
 _Avoid_: reconciler
 
 ## Translation notes
