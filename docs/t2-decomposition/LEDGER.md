@@ -528,11 +528,22 @@ End:
   1. github.com → Settings → Developer settings → Personal access tokens →
      Fine-grained tokens → Generate. Resource owner `rinman24`; Only select
      repositories: `claude-skills`; Contents and Pull requests **Read and write**
-     (Metadata read is added); expiry 90 days.
+     (Metadata read is added); expiry 90 days. Name `claude-skills-ledger-pat`.
   2. In your own shell: `security add-generic-password -s claude-skills-ledger-pat -a rinman24 -w`
      (paste the token at the prompt).
   3. Tell a session; T2-r5-prep (c) tests it (a branch push works; a sandbox
      read and a GET of ruleset `26103469` are refused) and writes the rule.
+- [ ] Rotate `claude-skills-ledger-pat` before it expires (T2-D35 (2)). Due
+  2027-03-18 if created 2026-12-18; correct the date to the one GitHub shows.
+  An expired token fails pushes; the fallback is the session commits and you
+  push, never `gh`'s login.
+  1. github.com → Settings → Developer settings → Personal access tokens →
+     Fine-grained tokens → `claude-skills-ledger-pat` → Regenerate token
+     (keeps its repository and permissions); expiry 90 days.
+  2. In your own shell: `security add-generic-password -U -s claude-skills-ledger-pat -a rinman24 -w`
+     (`-U` replaces the stored token; paste at the prompt).
+  3. Tell a session; it reruns T2-D35 (2)'s test, and updates this item's
+     due date to the new expiry.
 - [ ] After T2-r5, admin step (T2-D38 (a)): make plumb's `v*` tags immutable,
   then check on the next real tag that the App can still create it.
   ```
