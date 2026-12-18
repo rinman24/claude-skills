@@ -636,3 +636,20 @@ design-to-board (`docs/design-to-board/LESSONS-LEARNED.md`) still apply.
   dependencies"), not the cases that broke it.
 - **Run the tools you have on a new case before you design a test.** `plumb
   conformance` already reported the undeclared package.
+
+## 2026-12-18 · T2-ask-rq
+
+- **Look in `handoffs/tools/` before you write a tool.** I wrote my own App
+  token script; `wren.sh` already does it.
+- **A probe that passes needs a control that fails.** A dead index in
+  `uv.toml` left the Action's `uvx` green; that meant something only after
+  `uv pip install` in the same folder failed on it.
+- **Probe the condition inside a blocking question.** "Can the layout entry
+  land before the package?" was one probe; it turned an open question into a
+  choice with a known cost.
+- **Grep the _Avoid_ lists for an advisor's new words.** "Coverage" was
+  already rejected under Not checked, which made the Eric consult necessary,
+  not optional.
+- **A reach-based rule changes the session protocol.** T2-D35 makes End step
+  5's push with `gh`'s login a breach; until the scoped credential exists,
+  the session commits and Rich pushes.
