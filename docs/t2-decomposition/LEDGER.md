@@ -552,6 +552,9 @@ End:
   in the repo (the python-path folder or the root), through regular or namespace
   folders. Left: a repo namespace folder with the same submodule as an
   installed package (a false finding, not a silent pass). Or `/ask-juval`.
+- [ ] T2-plumb-rq to check: the exact term PEP 420 uses for a folder with no
+  `__init__.py`. Eric's translation note needs the PEP's own wording, and
+  neither advisor could confirm it.
 - [ ] Push plumb `5a3af31` (first review's fixes) to #7, with the fix for the
   item above; each fix gets its own `/code-review high`; then merge and tag
   `v0.5.0` (T2-D33 (4)).
