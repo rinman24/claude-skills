@@ -696,3 +696,10 @@ design-to-board (`docs/design-to-board/LESSONS-LEARNED.md`) still apply.
 - **Update a PR branch before adding lines to a file main changed.** #27's
   branch lacked #26's CODEOWNERS; GitHub's update-branch (as the App, a merge,
   no force) first, then the new lines, so the diff shows only this unit's.
+
+## 2026-12-19 · T2-pub-2
+
+- **Probe the state a real run makes, not the smallest one.** T2-D40's probe had an entry and no document, so it was green; a Publish always adds the document too, and that state was red. Test a skill step with the whole commit it makes.
+- **A proof on edges between existing services hides new-service gaps.** T2-pub was proved with a `Calls` change only; T2-pub-2's first new service found the red.
+- **"Never change an existing entry" needs a rule for each case it blocks.** Reviews found three (a Layer change, a referenced row, an existing service with no entry): each must fail early, named, or Publish rolls back for ever.
+- **Shell and file work in skill prose doesn't converge under review.** Five reviews each found one more case in the pin and layout steps (quoting, config sources, TOML forms). The fix is a script with no shell, a TOML library and an explicit environment (T2-pub-3), not more prose. Put such steps in a script from the start, as T2-cmp did for check 4.
