@@ -8,8 +8,8 @@ Run from the target repo root with uv, never the system python3 (3.9 on the Mac 
 
     uv run --no-config --script plumb_publish.py pin [--tag vX.Y.Z --root R]
     uv run --no-config --script plumb_publish.py new-services --root R --document docs/design/<map>.md
-    uv run --no-config --script plumb_publish.py write-entries --root R --document D --answers answers.json
-    uv run --no-config --script plumb_publish.py config --sha <SHA> --root R
+    uv run --no-config --script plumb_publish.py write-entries --root R --document D --answers answers.json [--dry-run]
+    uv run --no-config --script plumb_publish.py config --sha <SHA> --root R [--layout-backup B]
 
 Every command runs with its arguments as a list (no shell). A call to plumb's remote, and the `plumb config` run, use
 an explicit environment: a new empty directory as cwd and HOME, no git or uv config, no credential; PATH, the proxy and
@@ -158,17 +158,28 @@ def _comment(lines: list[str], node: yaml.ScalarNode) -> str | None:
     return match.group(1) if match else None
 
 
-def plumb_steps(path: Path, display: str) -> list[PlumbStep]:
-    text = path.read_text(encoding="utf-8")
-    if ACTION not in text and AZURE_TEMPLATE not in text:
-        return []
+def _names_plumb(text: str) -> bool:
+    return ACTION in text or AZURE_TEMPLATE in text
+
+
+def _documents(path: Path, display: str) -> tuple[str, list[yaml.Node]]:
+    """Every YAML document in the file. A file that names plumb must be readable; any other unreadable file has none."""
+    text = path.read_text(encoding="utf-8", errors="replace")
     try:
-        root = yaml.compose(text)
+        return text, [node for node in yaml.compose_all(text) if node is not None]
     except yaml.YAMLError as error:
-        raise Failure(f"{display}: names plumb but is not readable YAML ({error.__class__.__name__})") from error
+        if _names_plumb(text):
+            raise Failure(f"{display}: names plumb but is not readable YAML ({error.__class__.__name__})") from error
+        return text, []
+
+
+def plumb_steps(path: Path, display: str) -> list[PlumbStep]:
+    text, documents = _documents(path, display)
+    if not _names_plumb(text):
+        return []
     lines = text.splitlines()
     steps = []
-    for node in _walk(root) if root is not None else ():
+    for node in (node for document in documents for node in _walk(document)):
         step = _mapping(node)
         uses, template = _scalar(step.get("uses")), _scalar(step.get("template"))
         if uses and uses.startswith(ACTION + "@"):
@@ -187,19 +198,61 @@ def plumb_steps(path: Path, display: str) -> list[PlumbStep]:
     return steps
 
 
-def ci_files(repo: Path) -> list[Path]:
-    """GitHub workflows, and every other YAML file outside hidden and virtual-env directories (Azure Pipelines)."""
+YAML_SUFFIXES = (".yml", ".yaml")
+NOT_SEARCHED = (".git", "node_modules", "venv", ".venv", "site-packages")
+
+
+def entry_points(repo: Path) -> list[Path]:
+    """The files CI starts from: GitHub's `.github/workflows/*`, and Azure's `azure-pipelines*` at the root."""
+    workflows = repo / ".github" / "workflows"
+    found = sorted(path for path in workflows.glob("*") if path.suffix in YAML_SUFFIXES) if workflows.is_dir() else []
+    found += sorted(path for path in repo.glob("azure-pipelines*") if path.suffix in YAML_SUFFIXES)
+    return [path for path in found if path.is_file()]
+
+
+def includes(path: Path, repo: Path) -> list[Path]:
+    """The repo files a CI file runs: GitHub `uses: ./…` (a local action's action.yml, or a reusable workflow), and
+    Azure `template:` paths with no `@resource` (relative to the file, or to the repo with a leading `/`)."""
     found = []
+    for node in (node for document in _documents(path, str(path.relative_to(repo)))[1] for node in _walk(document)):
+        step = _mapping(node)
+        uses, template = _scalar(step.get("uses")), _scalar(step.get("template"))
+        if uses and uses.startswith("./"):
+            target: Path | None = repo / uses[2:]
+            if target.is_dir():
+                target = next((target / name for name in ("action.yml", "action.yaml") if (target / name).is_file()),
+                              None)
+        elif template and "@" not in template and template != AZURE_TEMPLATE:
+            target = repo / template.lstrip("/") if template.startswith("/") else path.parent / template
+        else:
+            continue
+        if target is not None and target.is_file() and repo in target.resolve().parents:
+            found.append(target.resolve())
+    return found
+
+
+def ci_files(repo: Path) -> list[Path]:
+    """The entry points and every repo file they include, at any depth, each once."""
+    repo = repo.resolve()
+    queue = [path.resolve() for path in entry_points(repo)]
+    seen: list[Path] = []
+    while queue:
+        path = queue.pop(0)
+        if path not in seen:
+            seen.append(path)
+            queue += includes(path, repo)
+    return seen
+
+
+def stray_mentions(repo: Path, reached: list[Path]) -> list[str]:
+    """YAML files that name plumb but that no entry point reaches (the tripwire: an entry point pin can't see)."""
+    repo, found = repo.resolve(), []
     for path in sorted(repo.rglob("*")):
-        rel = path.relative_to(repo).parts
-        if path.suffix not in (".yml", ".yaml") or not path.is_file():
+        rel = path.relative_to(repo)
+        if path.suffix not in YAML_SUFFIXES or any(part in NOT_SEARCHED for part in rel.parts) or not path.is_file():
             continue
-        hidden = any(part.startswith(".") for part in rel[:-1])
-        if hidden and rel[:2] != (".github", "workflows"):
-            continue
-        if any(part in ("node_modules", "venv", "site-packages") for part in rel):
-            continue
-        found.append(path)
+        if path not in reached and _names_plumb(path.read_text(encoding="utf-8", errors="replace")):
+            found.append(str(rel))
     return found
 
 
@@ -228,9 +281,14 @@ def pin(repo: Path, remote: str, user_tag: str | None, user_root: str | None) ->
     if user_tag is not None:
         tag, root = check_tag(user_tag), check_root(user_root or ".")
         return tag, resolve_tag(tag, remote), root
-    steps = [step for path in ci_files(repo) for step in plumb_steps(path, str(path.relative_to(repo)))]
+    files = ci_files(repo)
+    steps = [step for path in files for step in plumb_steps(path, str(path.relative_to(repo.resolve())))]
     config_steps = [step for step in steps if step.check == "config"]
     if not config_steps:
+        strays = stray_mentions(repo, files)
+        if strays:
+            raise Failure("no plumb step with check: config in the CI's entry points (.github/workflows, root "
+                          "azure-pipelines*) or the files they include, but plumb is named in: " + ", ".join(strays))
         raise NotApplicable("no plumb step with check: config in the target's CI")
     where = lambda step: f"{step.file}:{step.line}"  # noqa: E731
     refs = {step.ref for step in steps}
@@ -323,7 +381,10 @@ def read_layout(root: Path) -> tuple[str, dict]:
     path = root / LAYOUT
     if not path.is_file():
         raise NotApplicable(f"no {LAYOUT} at {root}")
-    text = path.read_text(encoding="utf-8")
+    try:
+        text = path.read_bytes().decode("utf-8")  # bytes as they are: a CRLF file keeps its line ends
+    except UnicodeDecodeError as error:
+        raise BadInput(f"{path}: not UTF-8: {error}") from error
     try:
         return text, tomllib.loads(text)
     except tomllib.TOMLDecodeError as error:
@@ -406,37 +467,50 @@ def render(entries: list[tuple[Service, dict]]) -> str:
     return tomlkit.dumps(doc)
 
 
-def write_entries(root: Path, document: Path, answers: object) -> list[str]:
+def write_entries(root: Path, document: Path, answers: object, dry_run: bool = False) -> tuple[list[str], Path | None]:
+    """Append the new entries; with dry_run, every check and no write. Returns the names and the layout's backup."""
     new, failures = new_services(root, document)
     if failures:
         raise Failure("step 1 failures: " + "; ".join(failures))
-    if not new:
-        return []
     entries = entries_from_answers(new, answers)
+    if not entries:
+        return [], None
     old_text, old = read_layout(root)
-    text = old_text + ("" if old_text.endswith("\n") or not old_text else "\n") + "\n" + render(entries).lstrip("\n")
-    text = text if text.endswith("\n") else text + "\n"
+    eol = "\r\n" if "\r\n" in old_text else "\n"
+    added = render(entries).lstrip("\n")
+    added = added if added.endswith("\n") else added + "\n"
+    text = old_text + ("" if old_text.endswith("\n") or not old_text else eol) + eol + added.replace("\n", eol)
     try:
         parsed = tomllib.loads(text)
     except tomllib.TOMLDecodeError as error:
         raise Failure(f"the entries can't be appended to {LAYOUT} as it is written: {error}") from error
     expected = dict(old)
     expected["services"] = {**old.get("services", {}), **{service.name: entry for service, entry in entries}}
-    if parsed != expected:
+    if parsed != expected or not text.startswith(old_text):
         raise Failure(f"appending the entries would change {LAYOUT} beyond the new entries")
+    names = [service.name for service, _ in entries]
+    if dry_run:
+        return names, None
     path = root / LAYOUT
+    old_bytes = path.read_bytes()
+    descriptor, backup = tempfile.mkstemp(prefix="service-layout.", suffix=".toml.backup")  # outside the repo
+    with os.fdopen(descriptor, "wb") as handle:
+        handle.write(old_bytes)
     temporary = path.with_name(f".{LAYOUT}.plumb-publish")
-    temporary.write_text(text, encoding="utf-8")
+    temporary.write_bytes(text.encode("utf-8"))
     os.replace(temporary, path)
-    return [service.name for service, _ in entries]
+    return names, Path(backup)
 
 
 # ---------------------------------------------------------------- config
 
 
-def config(root: Path, sha: str) -> subprocess.CompletedProcess[str]:
-    """`plumb config` at the SHA, root as an absolute argument; on a non-zero exit both configs are put back."""
+def config(root: Path, sha: str, layout_backup: Path | None = None) -> subprocess.CompletedProcess[str]:
+    """`plumb config` at the SHA, root as an absolute argument; on a non-zero exit both configs are put back, and the
+    layout from write-entries' backup if one is given."""
     before = {name: (root / name).read_bytes() if (root / name).is_file() else None for name in CONFIGS}
+    if layout_backup is not None:
+        before[LAYOUT] = layout_backup.read_bytes()
     uvx = shutil.which("uvx") or "uvx"
     result = run_clean([uvx, "--from", f"git+{PLUMB_REMOTE}@{check_sha(sha)}", "plumb", "config",
                         "--root", str(root.resolve())])
@@ -465,9 +539,11 @@ def main(argv: list[str] | None = None) -> int:
         c.add_argument("--document", required=True, type=Path)
         if name == "write-entries":
             c.add_argument("--answers", required=True, type=Path)
+            c.add_argument("--dry-run", action="store_true", help="every check, no write (Publish step 1)")
     c = commands.add_parser("config")
     c.add_argument("--sha", required=True)
     c.add_argument("--root", required=True)
+    c.add_argument("--layout-backup", type=Path, help="the backup write-entries printed; put back on failure")
     args = parser.parse_args(argv)
     try:
         if args.command == "pin":
@@ -490,10 +566,13 @@ def main(argv: list[str] | None = None) -> int:
                 answers = json.loads(args.answers.read_text(encoding="utf-8"))
             except (OSError, json.JSONDecodeError) as error:
                 raise BadInput(f"answers file: {error}") from error
-            for name in write_entries(root, args.document, answers):
-                print(f"entry written: {name}")
+            names, backup = write_entries(root, args.document, answers, args.dry_run)
+            for name in names:
+                print(f"entry {'checked' if args.dry_run else 'written'}: {name}")
+            if backup is not None:
+                print(f"layout backup: {backup}")
             return EXIT_PASS
-        result = config(root, args.sha)
+        result = config(root, args.sha, args.layout_backup)
         sys.stdout.write(result.stdout)
         sys.stderr.write(result.stderr)
         return EXIT_PASS if result.returncode == 0 else EXIT_FAIL

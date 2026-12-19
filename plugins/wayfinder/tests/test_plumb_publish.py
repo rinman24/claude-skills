@@ -113,6 +113,51 @@ def test_bad_forms_fail_before_any_command(tmp_path: Path, remote: dict) -> None
         pp.pin(tmp_path, remote["url"], None, None)
 
 
+def put(repo: Path, rel: str, body: str) -> None:
+    path = repo / rel
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(body, encoding="utf-8")
+
+
+def azure_step(ref: str, check: str = "config") -> str:
+    return (f"steps:\n  - template: ci/azure/plumb.yml@plumb\n    parameters:\n      version: {ref}\n"
+            f"      check: {check}\n")
+
+
+def test_azure_template_included_from_a_hidden_directory_is_found(tmp_path: Path, remote: dict) -> None:
+    put(tmp_path, ".azure-pipelines/ci.yml", azure_step(f"{remote['c1']} # v0.1.0"))
+    put(tmp_path, "azure-pipelines.yml", "steps:\n  - template: .azure-pipelines/ci.yml\n")
+    assert pp.pin(tmp_path, remote["url"], None, None)[:2] == ("v0.1.0", remote["c1"])
+
+
+def test_local_action_used_by_a_workflow_is_found(tmp_path: Path, remote: dict) -> None:
+    workflow(tmp_path, "jobs:\n  a:\n    steps:\n      - uses: ./tools/plumb-check\n")
+    put(tmp_path, "tools/plumb-check/action.yml", "runs:\n  using: composite\n  steps:\n" + gh_steps("v0.1.0").split("\n", 3)[3])
+    assert pp.pin(tmp_path, remote["url"], None, None)[:2] == ("v0.1.0", remote["c1"])
+
+
+def test_files_no_entry_point_reaches_are_ignored(tmp_path: Path, remote: dict) -> None:
+    workflow(tmp_path, gh_steps("v0.1.0"))
+    put(tmp_path, ".github/actions/old/action.yml", gh_steps("v0.2.0"))
+    put(tmp_path, "docs/examples/plumb-ci.yml", gh_steps("v0.2.0"))
+    assert pp.pin(tmp_path, remote["url"], None, None)[0] == "v0.1.0"
+
+
+def test_plumb_named_only_outside_ci_is_a_named_failure(tmp_path: Path, remote: dict) -> None:
+    workflow(tmp_path, "jobs:\n  a:\n    steps:\n      - run: make\n")
+    put(tmp_path, "docs/examples/plumb-ci.yml", gh_steps("v0.2.0"))
+    with pytest.raises(pp.Failure, match="plumb is named in: docs/examples/plumb-ci.yml"):
+        pp.pin(tmp_path, remote["url"], None, None)
+    (tmp_path / "docs/examples/plumb-ci.yml").unlink()
+    with pytest.raises(pp.NotApplicable):
+        pp.pin(tmp_path, remote["url"], None, None)
+
+
+def test_plumb_step_in_a_second_yaml_document_is_found(tmp_path: Path, remote: dict) -> None:
+    put(tmp_path, "azure-pipelines.yml", "name: first\n---\n" + azure_step("v0.1.0"))
+    assert pp.pin(tmp_path, remote["url"], None, None)[0] == "v0.1.0"
+
+
 def test_azure_template_step_is_read(tmp_path: Path, remote: dict) -> None:
     (tmp_path / "azure-pipelines.yml").write_text(
         "steps:\n  - template: ci/azure/plumb.yml@plumb\n    parameters:\n"
@@ -241,7 +286,9 @@ def test_client_with_entry_needs_no_binding(tmp_path: Path) -> None:
 
 def test_write_entries_appends_escaped_and_changes_nothing_else(tmp_path: Path) -> None:
     root, document = target(tmp_path)
-    assert pp.write_entries(root, document, ANSWERS) == ["Billing", "Shell"]
+    names, backup = pp.write_entries(root, document, ANSWERS)
+    assert names == ["Billing", "Shell"]
+    assert backup is not None and backup.read_text(encoding="utf-8") == LAYOUT and root not in backup.parents
     text = (root / "service-layout.toml").read_text(encoding="utf-8")
     assert text.startswith(LAYOUT + "\n") and text.endswith("\n") and not text.endswith("\n\n")
     parsed = tomllib.loads(text)
@@ -249,6 +296,24 @@ def test_write_entries_appends_escaped_and_changes_nothing_else(tmp_path: Path) 
     assert parsed["services"]["Shell"] == {"layer": "Client", "package": "x.shell"}
     assert parsed["services"]["Old"]["contracts"] == {"Old": "Old"}
     assert pp.new_services(root, document) == ([], [])
+
+
+def test_write_entries_dry_run_checks_and_writes_nothing(tmp_path: Path) -> None:
+    root, document = target(tmp_path)
+    assert pp.write_entries(root, document, ANSWERS, dry_run=True) == (["Billing", "Shell"], None)
+    assert (root / "service-layout.toml").read_text(encoding="utf-8") == LAYOUT
+    with pytest.raises(pp.BadInput):
+        pp.write_entries(root, document, {"Billing": ANSWERS["Billing"]}, dry_run=True)
+
+
+def test_write_entries_keeps_crlf_bytes_and_appends_only(tmp_path: Path) -> None:
+    root, document = target(tmp_path)
+    old = LAYOUT.replace("\n", "\r\n").encode("utf-8")
+    (root / "service-layout.toml").write_bytes(old)
+    pp.write_entries(root, document, ANSWERS)
+    new = (root / "service-layout.toml").read_bytes()
+    assert new.startswith(old) and b"\n" not in new.replace(b"\r\n", b"")
+    assert tomllib.loads(new.decode("utf-8"))["services"]["Shell"] == {"layer": "Client", "package": "x.shell"}
 
 
 def test_write_entries_refuses_wrong_answers_and_writes_nothing(tmp_path: Path) -> None:
@@ -262,6 +327,8 @@ def test_write_entries_refuses_wrong_answers_and_writes_nothing(tmp_path: Path) 
     for answers in bad:
         with pytest.raises(pp.BadInput):
             pp.write_entries(root, document, answers)
+        with pytest.raises(pp.BadInput):
+            pp.write_entries(root, document, answers, dry_run=True)
     assert (root / "service-layout.toml").read_text(encoding="utf-8") == LAYOUT
 
 
@@ -272,6 +339,8 @@ def test_write_entries_refuses_a_layout_it_cannot_extend(tmp_path: Path) -> None
              'contracts = { Old = "O" } } }\n'
     root, document = target(tmp_path, layout)
     assert pp.new_services(root, document)[1] == []
+    with pytest.raises(pp.Failure, match="can't be appended"):
+        pp.write_entries(root, document, ANSWERS, dry_run=True)
     with pytest.raises(pp.Failure, match="can't be appended"):
         pp.write_entries(root, document, ANSWERS)
     assert (root / "service-layout.toml").read_text(encoding="utf-8") == layout
@@ -305,6 +374,16 @@ def test_config_failure_puts_configs_back(tmp_path: Path, monkeypatch: pytest.Mo
         pp.config(tmp_path, "v0.4.0")
 
 
+def test_config_failure_puts_the_layout_back_from_the_backup(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    root, document = target(tmp_path)
+    edited = LAYOUT + "# the user's own fix, not committed\n"
+    (root / "service-layout.toml").write_text(edited, encoding="utf-8")
+    _, backup = pp.write_entries(root, document, ANSWERS)
+    monkeypatch.setattr(pp, "run_clean", lambda argv: subprocess.CompletedProcess(argv, 1, "", "bad"))
+    assert pp.config(root, "a" * 40, backup).returncode == 1
+    assert (root / "service-layout.toml").read_text(encoding="utf-8") == edited
+
+
 # ---------------------------------------------------------------- command line, run as the SKILL runs it
 
 
@@ -324,7 +403,11 @@ def test_command_line_under_uv_from_a_path_with_a_quote(tmp_path: Path, remote: 
     assert result.stdout.splitlines()[0] == f"plumb v0.1.0 ({remote['c1']})"
     result = run("new-services", "--root", ".", "--document", "design.md")
     assert result.stdout.splitlines() == ["new: Billing (Manager) contracts: Billing, Invoicing", "new: Shell (Client)"]
+    result = run("write-entries", "--root", ".", "--document", "design.md", "--answers", str(answers), "--dry-run")
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.splitlines() == ["entry checked: Billing", "entry checked: Shell"]
     result = run("write-entries", "--root", ".", "--document", "design.md", "--answers", str(answers))
     assert result.returncode == 0, result.stderr
+    assert result.stdout.splitlines()[-1].startswith("layout backup: ")
     assert run("new-services", "--root", ".", "--document", "design.md").stdout == ""
     assert run("new-services", "--root", "../x", "--document", "design.md").returncode == pp.EXIT_FAIL
