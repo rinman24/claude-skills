@@ -1,0 +1,330 @@
+"""plumb_publish.py (T2-pub-3). A local bare repo stands in for plumb's remote, so tag resolution runs real git."""
+
+import json
+import os
+import shutil
+import subprocess
+import tomllib
+from pathlib import Path
+
+import pytest
+
+import plumb_publish as pp
+
+SCRIPT = Path(__file__).resolve().parent.parent / "scripts" / "plumb_publish.py"
+GIT = ["git", "-c", "user.name=t", "-c", "user.email=t@t", "-c", "init.defaultBranch=main", "-c", "tag.gpgSign=false",
+       "-c", "commit.gpgSign=false"]
+
+
+def git(cwd: Path, *args: str) -> str:
+    env = {**os.environ, "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}
+    return subprocess.run([*GIT, *args], cwd=cwd, env=env, capture_output=True, text=True, check=True).stdout.strip()
+
+
+@pytest.fixture
+def remote(tmp_path: Path) -> dict[str, str]:
+    """A plumb stand-in: v0.1.0 (light) on c1, v0.2.0 (annotated) on c2, and a branch named to fool ls-remote."""
+    work = tmp_path / "plumb-work"
+    work.mkdir()
+    git(work, "init", "-q")
+    git(work, "commit", "-q", "--allow-empty", "-m", "c1")
+    c1 = git(work, "rev-parse", "HEAD")
+    git(work, "tag", "v0.1.0")
+    git(work, "commit", "-q", "--allow-empty", "-m", "c2")
+    c2 = git(work, "rev-parse", "HEAD")
+    git(work, "tag", "-a", "v0.2.0", "-m", "annotated")
+    git(work, "branch", "x/refs/tags/v0.1.0", c2)
+    bare = tmp_path / "plumb.git"
+    git(tmp_path, "clone", "-q", "--bare", str(work), str(bare))
+    return {"url": str(bare), "c1": c1, "c2": c2}
+
+
+def workflow(repo: Path, body: str, name: str = "ci.yml") -> None:
+    path = repo / ".github" / "workflows" / name
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(body, encoding="utf-8")
+
+
+def gh_steps(*refs: str, root: str | None = None) -> str:
+    steps = []
+    for i, ref in enumerate(refs):
+        extra = "          check: config\n" if i == 0 else "          check: edge-rules\n"
+        if i == 0 and root:
+            extra += f"          root: {root}\n"
+        steps.append(f"      - uses: quiet-development/plumb@{ref}\n        with:\n{extra}")
+    return "jobs:\n  a:\n    steps:\n" + "".join(steps)
+
+
+# ---------------------------------------------------------------- pin
+
+
+def test_sha_with_its_tag_passes_and_names_root(tmp_path: Path, remote: dict) -> None:
+    workflow(tmp_path, gh_steps(f"{remote['c1']} # v0.1.0", f"{remote['c1']}   #v0.1.0", root="svc/app"))
+    assert pp.pin(tmp_path, remote["url"], None, None) == ("v0.1.0", remote["c1"], "svc/app")
+
+
+def test_annotated_tag_is_peeled_and_branch_with_tag_name_ignored(tmp_path: Path, remote: dict) -> None:
+    workflow(tmp_path, gh_steps(f"{remote['c2']} # v0.2.0"))
+    assert pp.pin(tmp_path, remote["url"], None, None)[1] == remote["c2"]
+    assert pp.resolve_tag("v0.1.0", remote["url"]) == remote["c1"]  # not the x/refs/tags/v0.1.0 branch's c2
+
+
+def test_stale_tag_fails_naming_both(tmp_path: Path, remote: dict) -> None:
+    workflow(tmp_path, gh_steps(f"{remote['c2']} # v0.1.0"))
+    with pytest.raises(pp.Failure, match=f"v0.1.0 resolves to {remote['c1']}.*not the pinned {remote['c2']}"):
+        pp.pin(tmp_path, remote["url"], None, None)
+
+
+def test_two_shas_fail(tmp_path: Path, remote: dict) -> None:
+    workflow(tmp_path, gh_steps(f"{remote['c1']} # v0.1.0", f"{remote['c2']} # v0.2.0"))
+    with pytest.raises(pp.Failure, match="different refs"):
+        pp.pin(tmp_path, remote["url"], None, None)
+
+
+def test_two_tags_on_one_sha_fail(tmp_path: Path, remote: dict) -> None:
+    workflow(tmp_path, gh_steps(f"{remote['c1']} # v0.1.0", f"{remote['c1']} # v0.2.0"))
+    with pytest.raises(pp.Failure, match="different tags"):
+        pp.pin(tmp_path, remote["url"], None, None)
+
+
+def test_sha_with_no_tag_comment_fails(tmp_path: Path, remote: dict) -> None:
+    workflow(tmp_path, gh_steps(remote["c1"]))
+    with pytest.raises(pp.Failure, match="no tag comment"):
+        pp.pin(tmp_path, remote["url"], None, None)
+
+
+def test_bare_tag_resolves_to_its_sha(tmp_path: Path, remote: dict) -> None:
+    workflow(tmp_path, gh_steps("v0.2.0", "v0.2.0"))
+    assert pp.pin(tmp_path, remote["url"], None, None) == ("v0.2.0", remote["c2"], ".")
+
+
+def test_unknown_tag_fails(tmp_path: Path, remote: dict) -> None:
+    workflow(tmp_path, gh_steps("v9.9.9"))
+    with pytest.raises(pp.Failure, match="does not resolve"):
+        pp.pin(tmp_path, remote["url"], None, None)
+
+
+def test_bad_forms_fail_before_any_command(tmp_path: Path, remote: dict) -> None:
+    workflow(tmp_path, gh_steps(f"{remote['c1']} # v0.1.0'; rm -rf"))
+    with pytest.raises(pp.Failure):
+        pp.pin(tmp_path, remote["url"], None, None)
+    workflow(tmp_path, gh_steps(f"{remote['c1']} # v0.1.0", root="../up"))
+    with pytest.raises(pp.Failure, match="plumb root"):
+        pp.pin(tmp_path, remote["url"], None, None)
+
+
+def test_azure_template_step_is_read(tmp_path: Path, remote: dict) -> None:
+    (tmp_path / "azure-pipelines.yml").write_text(
+        "steps:\n  - template: ci/azure/plumb.yml@plumb\n    parameters:\n"
+        f"      version: {remote['c1']} # v0.1.0\n      check: config\n", encoding="utf-8")
+    assert pp.pin(tmp_path, remote["url"], None, None) == ("v0.1.0", remote["c1"], ".")
+
+
+def test_no_config_check_is_not_applicable_and_user_tag_resolves(tmp_path: Path, remote: dict) -> None:
+    workflow(tmp_path, "jobs: {}\n")
+    with pytest.raises(pp.NotApplicable):
+        pp.pin(tmp_path, remote["url"], None, None)
+    assert pp.pin(tmp_path, remote["url"], "v0.1.0", "app") == ("v0.1.0", remote["c1"], "app")
+
+
+def test_clean_env_passes_proxy_and_ca_only(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("GH_TOKEN", "secret")
+    monkeypatch.setenv("HTTPS_PROXY", "http://proxy:3128")
+    monkeypatch.setenv("SSL_CERT_FILE", "/etc/ca.pem")
+    monkeypatch.setenv("UV_INDEX_URL", "http://dead")
+    env = pp.clean_env("/empty")
+    assert "GH_TOKEN" not in env and "UV_INDEX_URL" not in env
+    assert env["HTTPS_PROXY"] == "http://proxy:3128" and env["SSL_CERT_FILE"] == "/etc/ca.pem"
+    assert env["HOME"] == "/empty" and env["GIT_CONFIG_GLOBAL"] == os.devnull and env["UV_NO_CONFIG"] == "1"
+    if shutil.which("uv"):
+        assert env["UV_PYTHON_INSTALL_DIR"]
+
+
+# ---------------------------------------------------------------- new-services and write-entries
+
+DOCUMENT = """# d
+
+## Services
+
+| Service | Layer | Encapsulates | Introduced in | Calls |
+|---|---|---|---|---|
+| Clock | Utility | time | I1 | none |
+| PricingEngine | Engine | pricing | I2 | none |
+| Billing | Manager | billing | I3 | PricingEngine, Clock |
+| Shell | Client | prompts | I4 | Billing |
+| Old | Engine | old | I5 | none |
+{extra}
+## Contracts
+
+| Service | Contract | Operation | Input | Output | Type pair |
+|---|---|---|---|---|---|
+| Clock | Clock | tell | | t | |
+| PricingEngine | PricingEngine | price | a | b | |
+| Billing | Billing | bill | a | b | |
+| Billing | Invoicing | invoice | a | b | |
+| Billing | Billing | rebill | a | b | |
+| Shell | Shell | bill | a | b | |
+| Old | Old | x | a | b | |
+
+## Increments
+
+| ID | Increment | Published |
+|---|---|---|
+| I1 | a | r1 |
+| I2 | b | r1 |
+| I3 | c | r2 |
+| I4 | d | r2 |
+| I5 | e | r1, withdrawn r2 |
+"""
+
+LAYOUT = """root_package = "x"
+
+[services]
+Clock = { layer = "Utility", package = "x.clock", contract = "x.clock.contract", contracts = { Clock = "Clock" } }
+
+[services."PricingEngine"]
+layer = "Engine"
+package = "x.pricing"
+contract = "x.pricing.contract"
+contracts.PricingEngine = "PricingEngine"
+
+[services.Old]
+layer = "Engine"
+package = "x.old"
+contract = "x.old.contract"
+contracts.Old = "Old\""""  # no final newline
+
+
+def target(tmp_path: Path, layout: str = LAYOUT, extra: str = "") -> tuple[Path, Path]:
+    root = tmp_path / "it's"
+    root.mkdir()
+    (root / "service-layout.toml").write_text(layout, encoding="utf-8")
+    document = root / "design.md"
+    document.write_text(DOCUMENT.format(extra=extra), encoding="utf-8")
+    return root, document
+
+
+ANSWERS = {
+    "Billing": {"package": "x.billing", "contract": "x.billing.contract",
+                "contracts": {"Billing": "Billing", "Invoicing": "It's \"quoted\" \\ here"}},
+    "Shell": {"package": "x.shell"},
+}
+
+
+def test_new_services_found_by_parsed_key(tmp_path: Path) -> None:
+    root, document = target(tmp_path)
+    new, failures = pp.new_services(root, document)
+    assert failures == []
+    assert [(s.name, s.layer, s.contracts) for s in new] == [
+        ("Billing", "Manager", ["Billing", "Invoicing"]), ("Shell", "Client", ["Shell"])]
+
+
+def test_step_one_failures(tmp_path: Path) -> None:
+    layout = LAYOUT.replace('layer = "Engine"\npackage = "x.pricing"', 'layer = "Manager"\npackage = "x.pricing"')
+    layout = layout.replace("contracts.Old = ", "notcontracts = ")
+    extra = "| Ext | ResourceAccess | | | |\n| Gone | Engine | gone | I5 | none |\n"
+    root, document = target(tmp_path, layout, extra)
+    _, failures = pp.new_services(root, document)
+    assert failures == [
+        "PricingEngine: Layer Engine in the document, Manager in service-layout.toml",
+        "Old: Contract Old has no binding in its service-layout.toml entry",
+        "Ext: a referenced or stranded row with no entry in service-layout.toml",
+        "Gone: a referenced or stranded row with no entry in service-layout.toml",
+    ]
+
+
+def test_client_with_entry_needs_no_binding(tmp_path: Path) -> None:
+    root, document = target(tmp_path, LAYOUT + '\n\n[services.Shell]\nlayer = "Client"\npackage = "x.shell"\n')
+    new, failures = pp.new_services(root, document)
+    assert failures == [] and [s.name for s in new] == ["Billing"]
+
+
+def test_write_entries_appends_escaped_and_changes_nothing_else(tmp_path: Path) -> None:
+    root, document = target(tmp_path)
+    assert pp.write_entries(root, document, ANSWERS) == ["Billing", "Shell"]
+    text = (root / "service-layout.toml").read_text(encoding="utf-8")
+    assert text.startswith(LAYOUT + "\n") and text.endswith("\n") and not text.endswith("\n\n")
+    parsed = tomllib.loads(text)
+    assert parsed["services"]["Billing"] == {"layer": "Manager", **ANSWERS["Billing"]}
+    assert parsed["services"]["Shell"] == {"layer": "Client", "package": "x.shell"}
+    assert parsed["services"]["Old"]["contracts"] == {"Old": "Old"}
+    assert pp.new_services(root, document) == ([], [])
+
+
+def test_write_entries_refuses_wrong_answers_and_writes_nothing(tmp_path: Path) -> None:
+    root, document = target(tmp_path)
+    bad = [
+        {"Billing": ANSWERS["Billing"]},
+        {**ANSWERS, "Shell": {"package": "x.shell", "contract": "x"}},
+        {**ANSWERS, "Billing": {**ANSWERS["Billing"], "contracts": {"Billing": "B"}}},
+        {**ANSWERS, "Billing": {**ANSWERS["Billing"], "layer": "Engine"}},
+    ]
+    for answers in bad:
+        with pytest.raises(pp.BadInput):
+            pp.write_entries(root, document, answers)
+    assert (root / "service-layout.toml").read_text(encoding="utf-8") == LAYOUT
+
+
+def test_write_entries_refuses_a_layout_it_cannot_extend(tmp_path: Path) -> None:
+    layout = 'root_package = "x"\nservices = { Clock = { layer = "Utility", package = "p", contract = "c", ' \
+             'contracts = { Clock = "Clock" } }, PricingEngine = { layer = "Engine", package = "p", contract = "c", ' \
+             'contracts = { PricingEngine = "P" } }, Old = { layer = "Engine", package = "p", contract = "c", ' \
+             'contracts = { Old = "O" } } }\n'
+    root, document = target(tmp_path, layout)
+    assert pp.new_services(root, document)[1] == []
+    with pytest.raises(pp.Failure, match="can't be appended"):
+        pp.write_entries(root, document, ANSWERS)
+    assert (root / "service-layout.toml").read_text(encoding="utf-8") == layout
+
+
+def test_no_layout_is_not_applicable(tmp_path: Path) -> None:
+    root, document = target(tmp_path)
+    (root / "service-layout.toml").unlink()
+    with pytest.raises(pp.NotApplicable):
+        pp.new_services(root, document)
+
+
+# ---------------------------------------------------------------- config
+
+
+def test_config_failure_puts_configs_back(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    (tmp_path / "importlinter.composition.toml").write_text("old\n", encoding="utf-8")
+
+    def fake(argv: list[str]) -> subprocess.CompletedProcess[str]:
+        assert argv[1:4] == ["--from", f"git+{pp.PLUMB_REMOTE}@{'a' * 40}", "plumb"]
+        assert argv[-2:] == ["--root", str(tmp_path.resolve())]
+        for name in pp.CONFIGS:
+            (tmp_path / name).write_text("new\n", encoding="utf-8")
+        return subprocess.CompletedProcess(argv, 2, "", "bad layout")
+
+    monkeypatch.setattr(pp, "run_clean", fake)
+    assert pp.config(tmp_path, "a" * 40).returncode == 2
+    assert (tmp_path / "importlinter.composition.toml").read_text(encoding="utf-8") == "old\n"
+    assert not (tmp_path / "importlinter.edges.toml").exists()
+    with pytest.raises(pp.Failure):
+        pp.config(tmp_path, "v0.4.0")
+
+
+# ---------------------------------------------------------------- command line, run as the SKILL runs it
+
+
+@pytest.mark.skipif(shutil.which("uv") is None, reason="uv not installed")
+def test_command_line_under_uv_from_a_path_with_a_quote(tmp_path: Path, remote: dict) -> None:
+    root, document = target(tmp_path)
+    workflow(root, gh_steps(f"{remote['c1']} # v0.1.0"))
+    answers = tmp_path / "answers.json"
+    answers.write_text(json.dumps(ANSWERS), encoding="utf-8")
+
+    def run(*args: str) -> subprocess.CompletedProcess[str]:
+        return subprocess.run(["uv", "run", "--no-config", "--script", str(SCRIPT), *args],
+                              cwd=root, capture_output=True, text=True, check=False)
+
+    result = run("pin", "--remote", remote["url"])
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.splitlines()[0] == f"plumb v0.1.0 ({remote['c1']})"
+    result = run("new-services", "--root", ".", "--document", "design.md")
+    assert result.stdout.splitlines() == ["new: Billing (Manager) contracts: Billing, Invoicing", "new: Shell (Client)"]
+    result = run("write-entries", "--root", ".", "--document", "design.md", "--answers", str(answers))
+    assert result.returncode == 0, result.stderr
+    assert run("new-services", "--root", ".", "--document", "design.md").stdout == ""
+    assert run("new-services", "--root", "../x", "--document", "design.md").returncode == pp.EXIT_FAIL

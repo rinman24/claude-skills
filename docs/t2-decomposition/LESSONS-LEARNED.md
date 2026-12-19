@@ -703,3 +703,11 @@ design-to-board (`docs/design-to-board/LESSONS-LEARNED.md`) still apply.
 - **A proof on edges between existing services hides new-service gaps.** T2-pub was proved with a `Calls` change only; T2-pub-2's first new service found the red.
 - **"Never change an existing entry" needs a rule for each case it blocks.** Reviews found three (a Layer change, a referenced row, an existing service with no entry): each must fail early, named, or Publish rolls back for ever.
 - **Shell and file work in skill prose doesn't converge under review.** Five reviews each found one more case in the pin and layout steps (quoting, config sources, TOML forms). The fix is a script with no shell, a TOML library and an explicit environment (T2-pub-3), not more prose. Put such steps in a script from the start, as T2-cmp did for check 4.
+
+## 2026-12-19 · T2-pub-3
+
+- **A script that needs a newer Python declares it, and the SKILL runs it with uv.** PEP 723 metadata (`requires-python`, pinned packages) and `uv run --no-config --script` remove the 3.9 `python3` question for good; the tests run the CLI the same way.
+- **A YAML parser drops comments, so read the comment from the node's own line.** PyYAML's `compose` gives each scalar's end mark; the text after it on that line is the `# <tag>`. Structure from the parser, comment from the line.
+- **Prove "no existing entry changed" by construction and by parse.** Append text only (the old file is a byte prefix), then re-parse and compare with the old parse plus the new entries; a layout that can't be extended (an inline `services` table) fails named, writing nothing.
+- **A local bare repo is plumb's remote in tests.** Real `git ls-remote`, no network, and it can hold an annotated tag, a stale tag and a branch named to fool the pattern match.
+
