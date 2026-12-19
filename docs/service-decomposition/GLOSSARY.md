@@ -102,7 +102,7 @@ _Avoid_: architecture test (unqualified)
 An import that breaks a composition rule or a call edge, or reaches an implementation module from anywhere but its own service and the composition root, unless an exemption allows it; and any escaping import or dynamic import, which no exemption allows.
 
 **Escaping import**:
-An import in the target's package that resolves to a file in the repository outside that package.
+An import in the target's package whose dotted name, read folder by folder from the `python-path` folder or the repository root (with or without `__init__.py`), names a file in the repository outside that package, whatever Python would load at run time. A name that ends at a folder with no `__init__.py` names no file and is not one.
 _Avoid_: closure, laundering
 
 **Dynamic import**:
@@ -161,6 +161,7 @@ _Avoid_: reconciler
 
 ## Translation notes
 
+- A folder with no `__init__.py` is what PEP 420 calls a "portion": "a set of files in a single directory (possibly stored in a zip file) that contribute to a namespace package". This context says folder, because every package this glossary names has an `__init__.py`.
 - Command here is an operation's state-changing input; it is not Evans's Command, which returns no domain information.
 - Spec matches Evans's Specification: a selection predicate, or a description of something to build to order.
 - Facts→Plan and Spec→Rows are this context's words. design-to-board's Reconcile already yields a Plan, so design-to-board code qualifies them (`TypePair.FACTS_TO_PLAN`) and never uses a bare `Plan`.
