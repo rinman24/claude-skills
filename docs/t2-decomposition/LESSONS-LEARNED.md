@@ -654,6 +654,23 @@ design-to-board (`docs/design-to-board/LESSONS-LEARNED.md`) still apply.
   5's push with `gh`'s login a breach; until the scoped credential exists,
   the session commits and Rich pushes.
 
+## 2026-12-18 · T2-r5-prep
+
+- **Check an admin step before you ask about it.** A 403 on check runs and a
+  missing keychain item told what "not done" means in one call each, so the
+  question to Rich was exact.
+- **A repo GET's `permissions` shows the user's role, not the token's reach.**
+  The PAT showed `admin=true` on plumb. A ref create with an all-zero SHA
+  tells the truth with no side effect: 403 = no write, 422 = write allowed.
+- **Public repos read with any token.** "A read is refused" proves reach only
+  on a private repo; plumb is public, so test a write there.
+- **Run the real check on an advisor's "mentally ran".** Eric's rows passed
+  check 4 as he said; a one-line negative ("submit an order") showed the seed
+  catches drift without spending a glossary row on a test.
+- **A reach rule is still a guideline while the keyring holds the owner's
+  login.** The (b1) check made that visible on the first run; write it as a
+  command a session runs, not as prose.
+
 ## 2026-12-18 · T2-plumb-rq
 
 - **Probe the tool's version before you name the fixture's cause.** grimp 3.20
