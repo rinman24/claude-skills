@@ -690,3 +690,9 @@ design-to-board (`docs/design-to-board/LESSONS-LEARNED.md`) still apply.
   `str.replace` with `\\s` in a heredoc did not match the file's `\s`.
 - **Review a repo in another trust domain as a local path.** `/code-review`
   on the PR URL would read `quiet-development` with `gh`'s login (T2-D35).
+- **Keep a review's text, not only its summary.** T2-gloss-fix had to brief
+  Eric from the handoff's record of #27's review; the review itself was not
+  posted or saved. Save `/code-review` output beside the handoff, or post it.
+- **Update a PR branch before adding lines to a file main changed.** #27's
+  branch lacked #26's CODEOWNERS; GitHub's update-branch (as the App, a merge,
+  no force) first, then the new lines, so the diff shows only this unit's.
