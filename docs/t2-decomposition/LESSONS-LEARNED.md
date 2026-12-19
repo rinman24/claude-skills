@@ -653,6 +653,10 @@ design-to-board (`docs/design-to-board/LESSONS-LEARNED.md`) still apply.
 - **A reach-based rule changes the session protocol.** T2-D35 makes End step
   5's push with `gh`'s login a breach; until the scoped credential exists,
   the session commits and Rich pushes.
+- **Check that every new work item has a handoff before closing.** T2-ask-rq
+  made two items that could start at once and wrote a handoff for one;
+  T2-pub-2's was found missing only when Rich asked for it, and a later
+  session wrote it.
 
 ## 2026-12-18 · T2-r5-prep
 
