@@ -674,3 +674,19 @@ design-to-board (`docs/design-to-board/LESSONS-LEARNED.md`) still apply.
 - **A reach rule is still a guideline while the keyring holds the owner's
   login.** The (b1) check made that visible on the first run; write it as a
   command a session runs, not as prose.
+
+## 2026-12-18 · T2-plumb-rq
+
+- **Probe the tool's version before you name the fixture's cause.** grimp 3.20
+  keeps a `#!` file and even `my-tool.py` in the graph; the `#!` case was about
+  ruff's INP001, so its fixture is a `#!` file in a folder with no
+  `__init__.py`.
+- **A test that calls a missing subcommand can pass by accident.** argparse
+  exits 2, the refusal's code. Each fixture also asserts its glossary term, so
+  it fails before the code exists.
+- **Show the silent pass as a test.** A parametrized "`lint-imports` alone
+  passes this fixture" test keeps the reason for each rule in the suite.
+- **Edit YAML with embedded escapes with the Edit tool.** A Python
+  `str.replace` with `\\s` in a heredoc did not match the file's `\s`.
+- **Review a repo in another trust domain as a local path.** `/code-review`
+  on the PR URL would read `quiet-development` with `gh`'s login (T2-D35).
