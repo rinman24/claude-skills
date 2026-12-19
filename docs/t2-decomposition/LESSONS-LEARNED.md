@@ -670,3 +670,9 @@ design-to-board (`docs/design-to-board/LESSONS-LEARNED.md`) still apply.
 - **A reach rule is still a guideline while the keyring holds the owner's
   login.** The (b1) check made that visible on the first run; write it as a
   command a session runs, not as prose.
+
+## 2026-12-19 · T2-pub-2
+
+- **Probe the state a real run makes, not the smallest one.** T2-D40's probe had an entry and no document, so it was green; a Publish always adds the document too, and that state was red. Test a skill step with the whole commit it makes.
+- **A proof on edges between existing services hides new-service gaps.** T2-pub was proved with a `Calls` change only; T2-pub-2's first new service found the red.
+- **"Never change an existing entry" needs a rule for each case it blocks.** Reviews found three (a Layer change, a referenced row, an existing service with no entry): each must fail early, named, or Publish rolls back for ever.
