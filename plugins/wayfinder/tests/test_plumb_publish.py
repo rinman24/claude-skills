@@ -153,6 +153,17 @@ def test_plumb_named_only_outside_ci_is_a_named_failure(tmp_path: Path, remote: 
         pp.pin(tmp_path, remote["url"], None, None)
 
 
+def test_azure_template_with_a_leading_slash_is_read(tmp_path: Path, remote: dict) -> None:
+    put(tmp_path, "azure-pipelines.yml", azure_step("v0.1.0").replace("template: ci/", "template: /ci/"))
+    assert pp.pin(tmp_path, remote["url"], None, None)[0] == "v0.1.0"
+
+
+def test_ci_file_naming_plumb_with_no_config_step_read_is_a_named_failure(tmp_path: Path, remote: dict) -> None:
+    workflow(tmp_path, gh_steps("v0.1.0").replace("check: config", "check: ${{ matrix.check }}"))
+    with pytest.raises(pp.Failure, match=r"plumb is named in: \.github/workflows/ci\.yml \(run by CI\)"):
+        pp.pin(tmp_path, remote["url"], None, None)
+
+
 def test_plumb_step_in_a_second_yaml_document_is_found(tmp_path: Path, remote: dict) -> None:
     put(tmp_path, "azure-pipelines.yml", "name: first\n---\n" + azure_step("v0.1.0"))
     assert pp.pin(tmp_path, remote["url"], None, None)[0] == "v0.1.0"
@@ -206,7 +217,7 @@ DOCUMENT = """# d
 | Clock | Clock | tell | | t | |
 | PricingEngine | PricingEngine | price | a | b | |
 | Billing | Billing | bill | a | b | |
-| Billing | Invoicing | invoice | a | b | |
+| Billing | Invoicing | invoice | a | Receipt \\| None | |
 | Billing | Billing | rebill | a | b | |
 | Shell | Shell | bill | a | b | |
 | Old | Old | x | a | b | |
@@ -372,6 +383,26 @@ def test_config_failure_puts_configs_back(tmp_path: Path, monkeypatch: pytest.Mo
     assert not (tmp_path / "importlinter.edges.toml").exists()
     with pytest.raises(pp.Failure):
         pp.config(tmp_path, "v0.4.0")
+
+
+def test_config_puts_files_back_when_uvx_cannot_run(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    root, document = target(tmp_path)
+    _, backup = pp.write_entries(root, document, ANSWERS)
+
+    def missing(argv: list[str]) -> subprocess.CompletedProcess[str]:
+        (root / "importlinter.edges.toml").write_text("half\n", encoding="utf-8")
+        raise FileNotFoundError("uvx")
+
+    monkeypatch.setattr(pp, "run_clean", missing)
+    with pytest.raises(FileNotFoundError):
+        pp.config(root, "a" * 40, backup)
+    assert (root / "service-layout.toml").read_text(encoding="utf-8") == LAYOUT
+    assert not (root / "importlinter.edges.toml").exists()
+
+
+def test_escaped_pipe_is_part_of_a_cell() -> None:
+    assert pp._cells("| Billing | Invoicing | invoice | a | Receipt \\| None | |") == [
+        "Billing", "Invoicing", "invoice", "a", "Receipt | None", ""]
 
 
 def test_config_failure_puts_the_layout_back_from_the_backup(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

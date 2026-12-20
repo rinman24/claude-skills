@@ -185,7 +185,7 @@ def plumb_steps(path: Path, display: str) -> list[PlumbStep]:
         if uses and uses.startswith(ACTION + "@"):
             ref_node, inputs = step["uses"], _mapping(step.get("with"))
             ref = uses[len(ACTION) + 1:]
-        elif template and template.split("@")[0] == AZURE_TEMPLATE:
+        elif template and template.split("@")[0].lstrip("/") == AZURE_TEMPLATE:
             inputs = _mapping(step.get("parameters"))
             ref_node = inputs.get("version")
             ref = _scalar(ref_node)
@@ -222,7 +222,7 @@ def includes(path: Path, repo: Path) -> list[Path]:
             if target.is_dir():
                 target = next((target / name for name in ("action.yml", "action.yaml") if (target / name).is_file()),
                               None)
-        elif template and "@" not in template and template != AZURE_TEMPLATE:
+        elif template and "@" not in template and template.lstrip("/") != AZURE_TEMPLATE:
             target = repo / template.lstrip("/") if template.startswith("/") else path.parent / template
         else:
             continue
@@ -285,10 +285,13 @@ def pin(repo: Path, remote: str, user_tag: str | None, user_root: str | None) ->
     steps = [step for path in files for step in plumb_steps(path, str(path.relative_to(repo.resolve())))]
     config_steps = [step for step in steps if step.check == "config"]
     if not config_steps:
+        reached = [str(path.relative_to(repo.resolve())) for path in files
+                   if _names_plumb(path.read_text(encoding="utf-8", errors="replace"))]
         strays = stray_mentions(repo, files)
-        if strays:
-            raise Failure("no plumb step with check: config in the CI's entry points (.github/workflows, root "
-                          "azure-pipelines*) or the files they include, but plumb is named in: " + ", ".join(strays))
+        if reached or strays:
+            raise Failure("no plumb step with check: config was read, but plumb is named in: "
+                          + ", ".join([f"{name} (run by CI)" for name in reached]
+                                      + [f"{name} (no CI entry point reaches it)" for name in strays]))
         raise NotApplicable("no plumb step with check: config in the target's CI")
     where = lambda step: f"{step.file}:{step.line}"  # noqa: E731
     refs = {step.ref for step in steps}
@@ -320,7 +323,11 @@ def pin(repo: Path, remote: str, user_tag: str | None, user_root: str | None) ->
 
 
 def _cells(line: str) -> list[str]:
-    return [cell.strip() for cell in line.strip().strip("|").split("|")]
+    """A table row's cells; a GFM-escaped `\\|` is part of a cell (`Receipt \\| None`), not a boundary."""
+    text = line.strip()
+    text = text[1:] if text.startswith("|") else text
+    text = text[:-1] if text.endswith("|") and not text.endswith("\\|") else text
+    return [cell.strip().replace("\\|", "|") for cell in re.split(r"(?<!\\)\|", text)]
 
 
 def table(text: str, heading: str, columns: tuple[str, ...]) -> list[dict[str, str]]:
@@ -508,18 +515,27 @@ def write_entries(root: Path, document: Path, answers: object, dry_run: bool = F
 def config(root: Path, sha: str, layout_backup: Path | None = None) -> subprocess.CompletedProcess[str]:
     """`plumb config` at the SHA, root as an absolute argument; on a non-zero exit both configs are put back, and the
     layout from write-entries' backup if one is given."""
+    sha = check_sha(sha)
     before = {name: (root / name).read_bytes() if (root / name).is_file() else None for name in CONFIGS}
     if layout_backup is not None:
         before[LAYOUT] = layout_backup.read_bytes()
-    uvx = shutil.which("uvx") or "uvx"
-    result = run_clean([uvx, "--from", f"git+{PLUMB_REMOTE}@{check_sha(sha)}", "plumb", "config",
-                        "--root", str(root.resolve())])
-    if result.returncode != 0:
+
+    def put_back() -> None:
         for name, content in before.items():
             if content is None:
                 (root / name).unlink(missing_ok=True)
             else:
                 (root / name).write_bytes(content)
+            print(f"put back: {name}", file=sys.stderr)
+
+    uvx = shutil.which("uvx") or "uvx"
+    try:
+        result = run_clean([uvx, "--from", f"git+{PLUMB_REMOTE}@{sha}", "plumb", "config", "--root", str(root.resolve())])
+    except BaseException:  # uvx missing, an OS error, Ctrl-C: the files go back as they were too
+        put_back()
+        raise
+    if result.returncode != 0:
+        put_back()
     return result
 
 
