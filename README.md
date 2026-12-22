@@ -223,10 +223,12 @@ One set of git rules for every repo, so no project needs its own copy. It:
 - loads [the rules](plugins/git-workflow/RULES.md) at the start of every
   session with a hook that only prints that file: work on a feature branch in
   its own worktree, name it `<type>/<short-description>`, reach `main` only
-  through a pull request, and leave the merge to the user;
+  through a pull request, and leave the merge to the user. It also covers
+  typed commit messages, and rebasing before a merge commit instead of
+  squashing;
 - adds `/git-workflow`, which Claude also loads on its own before the first
-  edit in a repo. It creates the branch and worktree, opens the pull request,
-  and cleans up once the pull request has merged.
+  edit in a repo. It creates the branch and worktree, rebases and opens the
+  pull request, and cleans up once the pull request has merged.
 
 The rules are instructions to Claude, not enforcement; use branch protection
 to block pushes to `main`. Install with

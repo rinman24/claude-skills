@@ -1,6 +1,6 @@
 ---
 name: git-workflow
-description: Set up a typed feature branch in its own worktree, open the pull request, and clean up after the merge. Use before the first edit in any git repo, when work is ready to commit, push or become a pull request, and when a pull request has merged and its branch and worktree can go.
+description: Set up a typed feature branch in its own worktree, commit and rebase it, open the pull request, and clean up after the merge. Use before the first edit in any git repo, when work is ready to commit, push or become a pull request, and when a pull request has merged and its branch and worktree can go.
 argument-hint: What is the change? Or "clean up"
 ---
 
@@ -43,11 +43,32 @@ Leave uncommitted changes in the main folder alone, because they may be the user
 When the change is finished and its checks pass:
 
 1. Read `git status` and the full diff. Stage files by name, and leave out anything unrelated or secret.
-2. Commit, then push the branch by name: `git push -u origin feat/ledger-alerts`.
-3. Open a pull request into the default branch (`gh pr create`, or whatever the session has for the repo's host). Follow the repo's pull request template if there is one. Say what changed, why, and what you tested.
-4. Give the user the link and stop. Don't merge, and don't turn on auto-merge.
+2. Commit as the rules say. Fold work-in-progress commits into the ones they belong to: commit the fix with `git commit --fixup=<commit>`, then run `GIT_SEQUENCE_EDITOR=true git rebase -i --autosquash origin/main`, which needs no editor.
+3. Rebase onto the current default branch, then run the checks again if that brought in new commits:
+
+   ```sh
+   git fetch origin
+   git rebase origin/main
+   ```
+
+   Resolve a conflict only when the right result is clear. Otherwise run `git rebase --abort` and ask the user.
+4. Push the branch by name: `git push -u origin feat/ledger-alerts`.
+5. Open a pull request into the default branch (`gh pr create`, or whatever the session has for the repo's host). Follow the repo's pull request template if there is one. Say what changed, why, and what you tested.
+6. Give the user the link and say to merge it with a merge commit, unless the repo's own instructions say otherwise. Then stop. Don't merge, and don't turn on auto-merge.
 
 The user's rules already ask for the pull request, so don't ask again before opening it, unless they said to wait. Put later fixes on the same branch.
+
+If `main` moves before the merge, rebase again. A rebased branch that was already pushed needs a forced push. First check that nobody else has pushed to it, then name the branch and the commit you expect to replace:
+
+```sh
+git fetch origin
+git log --format='%h %an %s' feat/ledger-alerts..origin/feat/ledger-alerts   # before the rebase; must print nothing
+old=$(git rev-parse origin/feat/ledger-alerts)
+git rebase origin/main
+git push --force-with-lease=feat/ledger-alerts:$old origin feat/ledger-alerts
+```
+
+If the log prints commits, someone else has pushed: ask the user before rewriting anything. Never force-push any other branch.
 
 If the push is refused, report the error. Never push to `main` instead.
 

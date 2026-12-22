@@ -24,4 +24,14 @@ Use `<type>/<short-description>`, such as `feat/ledger-alerts`. The type is the 
 
 If a change fits two types, use the one that is the main reason for it. If the reasons are unrelated, open two pull requests.
 
-If a repo's own instructions require different branch names, use those there. Rules 1 to 4 still apply.
+## Commits and history
+
+- Start each commit subject and pull request title with a type, with an optional scope: `feat: add ledger alerts` or `refactor(config): split the loader`. The types match the branch types, except that a `bug/` branch uses `fix:`.
+- Explain the change in the commit body when the subject doesn't say it all.
+- Make each commit one complete change that can be understood, tested and reverted on its own. Tidy work-in-progress and checkpoint commits before the pull request.
+- Rebase the branch onto the current `main` before it merges, then merge it with a merge commit. Don't squash or fast-forward.
+- Rewrite history only on the change's own feature branch, never on `main` or on commits someone else pushed.
+
+## When a repo differs
+
+If a repo's own instructions set different branch names, commit messages or merge methods, use those there. Rules 1 to 4 still apply.
