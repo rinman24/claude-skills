@@ -721,7 +721,7 @@ design-to-board (`docs/design-to-board/LESSONS-LEARNED.md`) still apply.
   row and the probe shows state A', not B.
 - **State the rule after the second review of the same surface.** Reviews 3
   and 4 of `plumb check` each found cases; one stated rule ("lint-imports gets
-  only modules in the graph; …") closed four of them, and the next review was
+  only modules in the graph; …") closed three of the five, and the next review was
   judged against the rule.
 - **A file walk on macOS needs its own case test.** `is_file()` matches any
   case there; Python's importer does not. Match each segment against the
@@ -729,6 +729,7 @@ design-to-board (`docs/design-to-board/LESSONS-LEARNED.md`) still apply.
 - **A handoff's `reviews/` folder is git-ignored with the rest of
   `handoffs/`.** Copy review files to the main checkout's `handoffs/`, or they
   go with the worktree.
-- **The unit was ~2.5× its estimate.** Six review rounds on two commits. A
+- **The unit ran well past its estimate (~60K; not measured).** Eight reviews,
+  one per commit, across two feature commits and six fix commits. A
   rule plus fixtures for a file-system walk attracts edge cases (links, loops,
   case, permissions); estimate for that.
