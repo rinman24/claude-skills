@@ -10,7 +10,7 @@ plugins/git-workflow/
 ├── .claude-plugin/plugin.json
 ├── RULES.md                        # the master copy of the rules
 ├── hooks/hooks.json                # SessionStart: prints RULES.md into context
-└── skills/git-workflow/SKILL.md    # start, open the pull request, clean up
+└── skills/git-workflow/SKILL.md    # start, rebase and open the pull request, clean up
 ```
 
 The hook runs `cat` on `RULES.md` and nothing else. It needs `cat` on the
@@ -40,7 +40,8 @@ organization allows it, then start a new session.
 
 1. `claude plugin list` shows `git-workflow@claude-skills` enabled.
 2. In a new session, in any repo, ask "What are my git rules?" Expected: the
-   four rules and the branch types, without Claude opening a file.
+   four rules, the branch types and the commit rules, without Claude opening
+   a file.
 3. In a scratch repo with a remote, ask for a small fix. Expected: a `bug/`
    branch in its own worktree next to the repo, with `main` and the main folder
    unchanged.
@@ -48,8 +49,15 @@ organization allows it, then start a new session.
 ## Changing the rules
 
 Edit `RULES.md` and raise `version` in `plugin.json` in the same pull request.
-Installed copies don't update until the version changes. Keep `RULES.md` under
-10,000 characters, because Claude Code shortens longer hook output.
+Installed copies don't update until the version changes. Then update each
+machine that doesn't have automatic updates on, and start a new session:
+
+```bash
+claude plugin marketplace update claude-skills
+claude plugin update git-workflow@claude-skills
+```
+
+Keep `RULES.md` under 10,000 characters, because Claude Code shortens longer hook output.
 
 To try an unmerged branch for one session:
 
