@@ -361,6 +361,21 @@ def test_write_entries_refuses_a_layout_it_cannot_extend(tmp_path: Path) -> None
     assert (root / "service-layout.toml").read_text(encoding="utf-8") == layout
 
 
+def test_contracts_with_no_table_is_no_rows(tmp_path: Path) -> None:
+    root, document = target(tmp_path)
+    text = document.read_text(encoding="utf-8")
+    start, end = text.index("## Contracts"), text.index("## Increments")
+    document.write_text(text[:start] + "## Contracts\n\nNone.\n\n" + text[end:], encoding="utf-8")
+    assert all(service.contracts == [] for service in pp.read_document(document))
+    document.write_text(text[:start] + "## Contracts\n\n| Service | Kind |\n|---|---|\n\n" + text[end:], encoding="utf-8")
+    with pytest.raises(pp.BadInput, match="Contracts table lacks a column"):
+        pp.read_document(document)
+    services = text.index("## Services")
+    document.write_text(text[:services] + "## Services\n\nNone.\n\n" + text[start:], encoding="utf-8")
+    with pytest.raises(pp.BadInput, match="no table under '## Services'"):
+        pp.read_document(document)
+
+
 def test_no_layout_is_not_applicable(tmp_path: Path) -> None:
     root, document = target(tmp_path)
     (root / "service-layout.toml").unlink()

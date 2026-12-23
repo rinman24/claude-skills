@@ -362,8 +362,9 @@ def _cells(line: str) -> list[str]:
     return [cell.strip().replace("\\|", "|") for cell in re.split(r"(?<!\\)\|", text)]
 
 
-def table(text: str, heading: str, columns: tuple[str, ...]) -> list[dict[str, str]]:
-    """The first Markdown table under `## <heading>`, as rows keyed by header."""
+def table(text: str, heading: str, columns: tuple[str, ...], required: bool = True) -> list[dict[str, str]]:
+    """The first Markdown table under `## <heading>`, as rows keyed by header. With required False, a section with no
+    line starting with `|` is no rows; pipe lines with no valid header are still bad input."""
     lines = text.splitlines()
     try:
         start = next(i for i, line in enumerate(lines) if line.strip() == f"## {heading}")
@@ -387,7 +388,7 @@ def table(text: str, heading: str, columns: tuple[str, ...]) -> list[dict[str, s
             if len(cells) != len(header):
                 raise BadInput(f"{heading} row has {len(cells)} cells, the header {len(header)}: {line.strip()}")
             rows.append(dict(zip(header, cells)))
-    if header is None:
+    if header is None and required:
         raise BadInput(f"no table under '## {heading}'")
     return rows
 
@@ -407,7 +408,7 @@ def read_document(path: Path) -> list[Service]:
     services = [Service(row["Service"], row["Layer"], row["Introduced in"])
                 for row in table(text, "Services", ("Service", "Layer", "Introduced in"))]
     by_name = {service.name: service for service in services}
-    for row in table(text, "Contracts", ("Service", "Contract")):
+    for row in table(text, "Contracts", ("Service", "Contract"), required=False):
         service = by_name.get(row["Service"])
         if service is not None and row["Contract"] and row["Contract"] not in service.contracts:
             service.contracts.append(row["Contract"])
