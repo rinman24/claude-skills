@@ -140,11 +140,40 @@ def test_local_action_used_by_a_workflow_is_found(tmp_path: Path, remote: dict) 
     assert pp.pin(tmp_path, remote["url"], None, None)[:2] == ("v0.1.0", remote["c1"])
 
 
-def test_files_no_entry_point_reaches_are_ignored(tmp_path: Path, remote: dict) -> None:
+def test_unreached_files_are_warnings_and_never_supply_the_ref(tmp_path: Path, remote: dict,
+                                                               capsys: pytest.CaptureFixture) -> None:
     workflow(tmp_path, gh_steps("v0.1.0"))
     put(tmp_path, ".github/actions/old/action.yml", gh_steps("v0.2.0"))
-    put(tmp_path, "docs/examples/plumb-ci.yml", gh_steps("v0.2.0"))
+    put(tmp_path, "docs/examples/plumb-ci.yml", gh_steps("v0.1.0"))
     assert pp.pin(tmp_path, remote["url"], None, None)[0] == "v0.1.0"
+    assert capsys.readouterr().err.splitlines() == [
+        "warning: .github/actions/old/action.yml (no CI entry point reaches it) names plumb at v0.2.0, not the CI's "
+        "v0.1.0",
+        "warning: docs/examples/plumb-ci.yml (no CI entry point reaches it) names plumb",
+    ]
+
+
+def test_a_hidden_pipeline_at_another_ref_is_a_warning_with_exit_0(tmp_path: Path, remote: dict,
+                                                                    monkeypatch: pytest.MonkeyPatch,
+                                                                    capsys: pytest.CaptureFixture) -> None:
+    workflow(tmp_path, gh_steps(f"{remote['c1']} # v0.1.0"))
+    put(tmp_path, "pipelines/hidden.yml", azure_step("v0.2.0"))
+    monkeypatch.chdir(tmp_path)
+    assert pp.main(["pin", "--remote", remote["url"]]) == pp.EXIT_PASS
+    out, err = capsys.readouterr()
+    assert f"sha: {remote['c1']}" in out.splitlines()
+    assert err.startswith("warning: pipelines/hidden.yml (no CI entry point reaches it)") and "v0.2.0" in err
+    put(tmp_path, "pipelines/hidden.yml", "steps:\n  - template: ci/azure/plumb.yml@plumb\n    bad: [\n")
+    assert pp.main(["pin", "--remote", remote["url"]]) == pp.EXIT_PASS
+    err = capsys.readouterr().err
+    assert err.startswith("warning: pipelines/hidden.yml") and "not readable YAML" in err
+
+
+def test_every_prefix_the_script_prints_is_in_the_skill() -> None:
+    skill = (SCRIPT.parent.parent / "skills" / "wayfinder" / "SKILL.md").read_text(encoding="utf-8")
+    assert [prefix for prefix in pp.PREFIXES if f"`{prefix}" not in skill] == []
+    used = skill.replace("_Avoid_: stray, orphan", "")  # the word is named only where it is rejected
+    assert "stray" not in used.lower() and "stray" not in SCRIPT.read_text(encoding="utf-8").lower()
 
 
 def test_plumb_named_only_outside_ci_is_a_named_failure(tmp_path: Path, remote: dict) -> None:

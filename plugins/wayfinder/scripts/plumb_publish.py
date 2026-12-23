@@ -16,7 +16,8 @@ an explicit environment: a new empty directory as cwd and HOME, no git or uv con
 CA variables, and uv's Python dir (from `uv python dir`) are the only values passed.
 
 Exit 0: pass. Exit 1: a named failure. Exit 2: bad input. Exit 3: not applicable (no config check in CI; no
-service-layout.toml at the root). The SKILL keeps the decisions; this script only reads, checks and writes.
+service-layout.toml at the root). A `warning:` line can come with any exit and changes none. The SKILL keeps the
+decisions; this script only reads, checks and writes. Every line prefix the script prints is in PREFIXES.
 
 Before `write-entries` or `config` writes a file, it prints `backup: <file> <path>` (a copy outside the repo) or
 `backup: <file> absent`, flushed. The SKILL puts back from these lines on anything from `config` but a clean exit 0;
@@ -43,6 +44,11 @@ import tomlkit
 import yaml
 
 EXIT_PASS, EXIT_FAIL, EXIT_BAD_INPUT, EXIT_NOT_APPLICABLE = 0, 1, 2, 3
+FAILURE, BAD_INPUT, NOT_APPLICABLE, WARNING = "failure:", "bad input:", "not applicable:", "warning:"
+BACKUP, PUT_BACK, NEW, ENTRY_CHECKED, ENTRY_WRITTEN = "backup:", "put back:", "new:", "entry checked:", "entry written:"
+TAG_LINE, SHA_LINE, ROOT_LINE = "tag:", "sha:", "root:"
+PREFIXES = (FAILURE, BAD_INPUT, NOT_APPLICABLE, WARNING, BACKUP, PUT_BACK, NEW, ENTRY_CHECKED, ENTRY_WRITTEN, TAG_LINE,
+            SHA_LINE, ROOT_LINE)  # each one is in SKILL.md (a test)
 
 PLUMB_REMOTE = "https://github.com/quiet-development/plumb"
 ACTION = "quiet-development/plumb"
@@ -74,6 +80,11 @@ class NotApplicable(Exception):
 
 class Stopped(BaseException):
     """SIGTERM or SIGHUP, raised so that `config`'s in-process put back runs (hardening, not the defence)."""
+
+
+def warn(message: str) -> None:
+    """A warning: the user must hear it; it changes no exit."""
+    print(f"{WARNING} {message}", file=sys.stderr, flush=True)
 
 
 def _stop(number: int, _frame: object) -> None:
@@ -282,16 +293,37 @@ def ci_files(repo: Path) -> list[Path]:
     return seen
 
 
-def stray_mentions(repo: Path, reached: list[Path]) -> list[str]:
-    """YAML files that name plumb but that no entry point reaches (the tripwire: an entry point pin can't see)."""
+def unreached_files(repo: Path, reached: list[Path]) -> list[str]:
+    """YAML files that name plumb but that no CI entry point reaches, so pin can't tell whether CI runs them. A file
+    that can't be read is listed too: whether it names plumb is unknown."""
     repo, found = repo.resolve(), []
     for path in sorted(repo.rglob("*")):
         rel = path.relative_to(repo)
         if path.suffix not in YAML_SUFFIXES or any(part in NOT_SEARCHED for part in rel.parts) or not path.is_file():
             continue
-        if path not in reached and _names_plumb(path.read_text(encoding="utf-8", errors="replace")):
+        if path in reached:
+            continue
+        try:
+            names = _names_plumb(path.read_text(encoding="utf-8", errors="replace"))
+        except OSError:
+            names = True
+        if names:
             found.append(str(rel))
     return found
+
+
+def warn_unreached(repo: Path, names: list[str], refs: set[str]) -> None:
+    """A warning for each unreached file, marked with its refs when they are not the CI's. Never raises."""
+    for name in names:
+        try:
+            found = {step.ref for step in plumb_steps(repo / name, name)}
+        except (Failure, OSError) as error:
+            reason = str(error) if isinstance(error, Failure) else f"{name}: not readable ({error.strerror})"
+            warn(f"{reason} (no CI entry point reaches it)")
+            continue
+        other = sorted(found - refs)
+        warn(f"{name} (no CI entry point reaches it) names plumb"
+             + (f" at {', '.join(other)}, not the CI's {', '.join(sorted(refs))}" if other else ""))
 
 
 def resolve_tag(tag: str, remote: str) -> str:
@@ -328,14 +360,15 @@ def pin(repo: Path, remote: str, user_tag: str | None, user_root: str | None) ->
     if not config_steps:
         reached = [str(path.relative_to(repo.resolve())) for path in files
                    if _names_plumb(path.read_text(encoding="utf-8", errors="replace"))]
-        strays = stray_mentions(repo, files)
-        if reached or strays:
+        unreached = unreached_files(repo, files)
+        if reached or unreached:
             raise Failure("no plumb step with check: config was read, but plumb is named in: "
                           + ", ".join([f"{name} (run by CI)" for name in reached]
-                                      + [f"{name} (no CI entry point reaches it)" for name in strays]))
+                                      + [f"{name} (no CI entry point reaches it)" for name in unreached]))
         raise NotApplicable("no plumb step with check: config in the target's CI")
     where = lambda step: f"{step.file}:{step.line}"  # noqa: E731
     refs = {step.ref for step in steps}
+    warn_unreached(repo.resolve(), unreached_files(repo, files), refs)  # never supply the ref, never fail (design C)
     if len(refs) > 1:
         raise Failure("plumb steps name different refs: " + "; ".join(f"{where(s)} {s.ref}" for s in steps))
     ref = refs.pop()
@@ -521,13 +554,13 @@ def backup(root: Path, name: str) -> tuple[bytes | None, Path | None]:
     before the caller writes. Returns its bytes and the backup's path (None, None if absent)."""
     path = root / name
     if not path.is_file():
-        print(f"backup: {name} absent", flush=True)
+        print(f"{BACKUP} {name} absent", flush=True)
         return None, None
     content = path.read_bytes()
     descriptor, saved = tempfile.mkstemp(prefix=f"{name}.", suffix=".backup")  # outside the repo
     with os.fdopen(descriptor, "wb") as handle:
         handle.write(content)
-    print(f"backup: {name} {saved}", flush=True)
+    print(f"{BACKUP} {name} {saved}", flush=True)
     return content, Path(saved)
 
 
@@ -579,7 +612,7 @@ def config(root: Path, sha: str) -> subprocess.CompletedProcess[str]:
                 (root / name).unlink(missing_ok=True)
             else:
                 (root / name).write_bytes(content)
-            print(f"put back: {name}", file=sys.stderr)
+            print(f"{PUT_BACK} {name}", file=sys.stderr)
 
     uvx = shutil.which("uvx") or "uvx"
     try:
@@ -621,16 +654,16 @@ def main(argv: list[str] | None = None) -> int:
             if args.root is not None and args.tag is None:
                 raise BadInput("--root goes with --tag")
             tag, sha, root = pin(Path.cwd(), args.remote, args.tag, args.root)
-            print(f"plumb {tag} ({sha})\ntag: {tag}\nsha: {sha}\nroot: {root}")
+            print(f"plumb {tag} ({sha})\n{TAG_LINE} {tag}\n{SHA_LINE} {sha}\n{ROOT_LINE} {root}")
             return EXIT_PASS
         root = Path(check_root(args.root))
         if args.command == "new-services":
             new, failures = new_services(root, args.document)
             for service in new:
-                print(f"new: {service.name} ({service.layer})"
+                print(f"{NEW} {service.name} ({service.layer})"
                       + ("" if service.layer == "Client" else f" contracts: {', '.join(service.contracts)}"))
             for failure in failures:
-                print(f"failure: {failure}")
+                print(f"{FAILURE} {failure}")
             return EXIT_FAIL if failures else EXIT_PASS
         if args.command == "write-entries":
             try:
@@ -639,20 +672,20 @@ def main(argv: list[str] | None = None) -> int:
                 raise BadInput(f"answers file: {error}") from error
             names, _ = write_entries(root, args.document, answers, args.dry_run)
             for name in names:
-                print(f"entry {'checked' if args.dry_run else 'written'}: {name}")
+                print(f"{ENTRY_CHECKED if args.dry_run else ENTRY_WRITTEN} {name}")
             return EXIT_PASS
         result = config(root, args.sha)
         sys.stdout.write(result.stdout)
         sys.stderr.write(result.stderr)
         return EXIT_PASS if result.returncode == 0 else EXIT_FAIL
     except (Failure, Stopped) as error:
-        print(f"failure: {error}", file=sys.stderr)
+        print(f"{FAILURE} {error}", file=sys.stderr)
         return EXIT_FAIL
     except (BadInput, OSError) as error:
-        print(f"bad input: {error}", file=sys.stderr)
+        print(f"{BAD_INPUT} {error}", file=sys.stderr)
         return EXIT_BAD_INPUT
     except NotApplicable as error:
-        print(f"not applicable: {error}")
+        print(f"{NOT_APPLICABLE} {error}")
         return EXIT_NOT_APPLICABLE
 
 
