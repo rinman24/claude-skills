@@ -733,3 +733,21 @@ design-to-board (`docs/design-to-board/LESSONS-LEARNED.md`) still apply.
   one per commit, across two feature commits and six fix commits. A
   rule plus fixtures for a file-system walk attracts edge cases (links, loops,
   case, permissions); estimate for that.
+
+## T2-plumb-rq-r6 (2026-12-23)
+
+- **Settle the open ruling before the finding that depends on it.** Review 6's
+  finding 1 existed only because T2-D48 (5) was unconfirmed; asking Juval both
+  together gave one answer (confirm, amended) that closed the finding too.
+- **Run the advisor's discriminating test before the next advisor.** Juval did
+  not know whether `plumb config` accepts a plain module as an exemption; a
+  four-run probe settled it, and Eric's remedy text could then offer that route
+  as fact.
+- **A fix that moves a rule changes the last fix's test.** The fifth review's
+  test asserted the stranding map's own Not checked; T2-D49 (1) reverses that
+  one assertion. Say so when the regression test is an edited old test.
+- **`app_commit.py` prints `moved <branch> -> <SHA>`, not a bare SHA.** Parse
+  the last field, or compare trees after a fetch (`git rev-parse FETCH_HEAD^{tree}`).
+- **A term's head noun is part of the rule.** "Unplaced package" for a `.py`
+  file sent the reader to a folder that doesn't exist; widen the noun, not only
+  the definition (Eric).
