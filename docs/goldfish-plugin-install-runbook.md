@@ -1,0 +1,66 @@
+# Runbook: Install & verify the `goldfish` Claude Code plugin
+
+Goal: review any pull request with small reviewers that start fresh, and stop
+the loop on a rule instead of by feel.
+
+## What the plugin does
+
+```
+plugins/goldfish/
+├── .claude-plugin/plugin.json
+├── LICENSE                          # Apache 2.0 (Zoom out is adapted from Google's)
+├── agents/
+│   ├── plan-match.md                # delivers the plan, and nothing extra?
+│   ├── architecture.md              # keeps the approved services and layers?
+│   └── zoom-out.md                  # too complicated, or already exists?
+└── skills/goldfish-pr/SKILL.md      # collect, review, sort, fix, repeat
+```
+
+The three agents can only read and search files. Bugs is the built-in
+`/code-review`. Reports are saved in `.goldfish/` in the checkout, which the
+skill hides from git through the local exclude file, never `.gitignore`.
+Removing a worktree deletes its reports.
+
+## Step A: Install
+
+On each machine or dev container:
+
+```bash
+claude plugin marketplace update claude-skills
+claude plugin install goldfish@claude-skills --scope user
+```
+
+Start a new session afterwards. It needs `gh`, signed in the way the repo
+allows, and uses `board-juval` if that agent is installed.
+
+To try an unmerged branch for one session:
+
+```bash
+claude --plugin-dir /path/to/claude-skills/plugins/goldfish
+```
+
+## Step B: Verify
+
+1. `claude plugin list` shows `goldfish@claude-skills` enabled, and `/agents`
+   lists `goldfish:plan-match`, `goldfish:architecture` and `goldfish:zoom-out`.
+2. In the worktree of an open pull request, run
+   `/goldfish-pr <number> --report-only`. Expected: one table of findings with a
+   group and a reason for each, a line saying which goldfish ran, and no
+   changes to tracked files.
+3. Run it on a pull request with no plan. Expected: it asks once, then reports
+   Plan match as `not run`.
+
+## Use
+
+- Run it in the session that built the change, or one that has read the
+  project's ledger. That session is the elephant that sorts the findings.
+- `/goldfish-pr 98` runs the loop. Add `--plan <file or issue>` when the pull
+  request has no board item.
+- It doesn't work with Azure DevOps yet.
+
+## Changing it
+
+Raise `version` in `plugin.json` in the same pull request, or installed copies
+don't update. After changing a reviewer, run it on one change with planted
+defects and one clean change. A reviewer that finds something in the clean one
+is as wrong as one that misses a defect.

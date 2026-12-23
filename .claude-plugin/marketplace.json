@@ -60,6 +60,12 @@
       "source": "./plugins/git-workflow",
       "description": "One set of git rules for every repo: a feature branch in its own worktree, typed branch names and commits, and main only through a pull request. Loads the rules at session start and adds a skill that runs the routine.",
       "category": "workflow"
+    },
+    {
+      "name": "goldfish",
+      "source": "./plugins/goldfish",
+      "description": "Review a pull request with small, single-job reviewers that start fresh: bugs, plan match, architecture and simplicity. The session that knows the project sorts their findings against past decisions, fixes what qualifies, and repeats up to three rounds. Never merges.",
+      "category": "workflow"
     }
   ]
 }
