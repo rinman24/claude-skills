@@ -162,6 +162,32 @@ def test_azure_template_with_a_leading_slash_is_read(tmp_path: Path, remote: dic
     assert pp.pin(tmp_path, remote["url"], None, None)[0] == "v0.1.0"
 
 
+def test_azure_template_at_self_is_a_local_include(tmp_path: Path, remote: dict) -> None:
+    """Azure, https://learn.microsoft.com/en-us/azure/devops/pipelines/process/templates, "Reference template paths":
+    "Template paths can be an absolute path within the repository or relative to the file that does the including.
+    To use an absolute path, the template path must start with a `/`." and "Store templates in other repositories":
+    "You can also use `@self` to refer to the repository where the original pipeline was found." """
+    put(tmp_path, "azure-pipelines.yml", "steps:\n  - template: ci/main.yml\n")
+    put(tmp_path, "ci/main.yml", "steps:\n  - template: steps/plumb.yml@self\n")  # ci/steps/plumb.yml
+    put(tmp_path, "ci/steps/plumb.yml", azure_step("v0.1.0"))
+    assert pp.pin(tmp_path, remote["url"], None, None)[0] == "v0.1.0"
+    put(tmp_path, "ci/main.yml", "steps:\n  - template: /pipelines/plumb.yml@self\n")  # from the repo's root
+    put(tmp_path, "pipelines/plumb.yml", azure_step("v0.2.0"))
+    assert pp.pin(tmp_path, remote["url"], None, None)[0] == "v0.2.0"
+    put(tmp_path, "ci/main.yml", "steps:\n  - template: pipelines/plumb.yml@other\n")  # another repo: not read
+    with pytest.raises(pp.Failure, match=r"pipelines/plumb\.yml \(no CI entry point reaches it\)"):
+        pp.pin(tmp_path, remote["url"], None, None)
+
+
+def test_the_targets_own_plumb_template_path_at_self_is_plumbs_step(tmp_path: Path, remote: dict) -> None:
+    """Decided (T2-pub-3): `ci/azure/plumb.yml@self` is read as plumb's step, by its version, as the same path with
+    no resource is; the target's own file at that path is not followed."""
+    put(tmp_path, "azure-pipelines.yml", azure_step("v0.1.0").replace("@plumb", "@self"))
+    put(tmp_path, "ci/azure/plumb.yml", "steps:\n  - template: ../../other.yml\n")
+    put(tmp_path, "other.yml", azure_step("v0.2.0"))
+    assert pp.pin(tmp_path, remote["url"], None, None)[0] == "v0.1.0"
+
+
 def test_ci_file_naming_plumb_with_no_config_step_read_is_a_named_failure(tmp_path: Path, remote: dict) -> None:
     workflow(tmp_path, gh_steps("v0.1.0").replace("check: config", "check: ${{ matrix.check }}"))
     with pytest.raises(pp.Failure, match=r"plumb is named in: \.github/workflows/ci\.yml \(run by CI\)"):

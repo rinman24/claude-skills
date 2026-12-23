@@ -239,9 +239,18 @@ def entry_points(repo: Path) -> list[Path]:
     return [path for path in found if path.is_file()]
 
 
+def _local_template(template: str) -> str | None:
+    """The path of an Azure template in this repo (no `@resource`, or `@self`); None for another repo's."""
+    local, at, resource = template.rpartition("@")
+    if not at:
+        return template
+    return local if resource == "self" else None
+
+
 def includes(path: Path, repo: Path) -> list[Path]:
     """The repo files a CI file runs: GitHub `uses: ./…` (a local action's action.yml, or a reusable workflow), and
-    Azure `template:` paths with no `@resource` (relative to the file, or to the repo with a leading `/`)."""
+    Azure `template:` paths with no `@resource` or with `@self` (Azure's rule: relative to the including file, or to
+    the repo with a leading `/`). plumb's own template path is plumb's step, not followed."""
     found = []
     for node in (node for document in _documents(path, str(path.relative_to(repo)))[1] for node in _walk(document)):
         step = _mapping(node)
@@ -251,8 +260,8 @@ def includes(path: Path, repo: Path) -> list[Path]:
             if target.is_dir():
                 target = next((target / name for name in ("action.yml", "action.yaml") if (target / name).is_file()),
                               None)
-        elif template and "@" not in template and template.lstrip("/") != AZURE_TEMPLATE:
-            target = repo / template.lstrip("/") if template.startswith("/") else path.parent / template
+        elif template and (local := _local_template(template)) and local.lstrip("/") != AZURE_TEMPLATE:
+            target = repo / local.lstrip("/") if local.startswith("/") else path.parent / local
         else:
             continue
         if target is not None and target.is_file() and repo in target.resolve().parents:
