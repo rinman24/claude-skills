@@ -741,3 +741,13 @@ design-to-board (`docs/design-to-board/LESSONS-LEARNED.md`) still apply.
   one per commit, across two feature commits and six fix commits. A
   rule plus fixtures for a file-system walk attracts edge cases (links, loops,
   case, permissions); estimate for that.
+
+## 2026-12-23 · T2-pub-3 (review 3's fixes)
+
+- **A kill test must say who is killed.** SIGTERM to the script, SIGKILL to the script, and a kill of its process
+  group are three cases. In-process code covers the first; nothing in the script covers a SIGKILL to it alone (its
+  child runs on). Keep the child in the script's process group so a group or tree kill, which is how a tool timeout
+  ends a run, reaches it, and test that kill.
+- **Two instructions in one handoff can conflict on one word.** "The word stray leaves the SKILL" and Eric's
+  `_Avoid_: stray, orphan` disagree. An _Avoid_ list is where a rejected word belongs; the test allows it only there.
+
