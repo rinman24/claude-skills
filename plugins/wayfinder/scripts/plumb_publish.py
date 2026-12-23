@@ -9,7 +9,7 @@ Run from the target repo root with uv, never the system python3 (3.9 on the Mac 
     uv run --no-config --script plumb_publish.py pin [--tag vX.Y.Z --root R]
     uv run --no-config --script plumb_publish.py new-services --root R --document docs/design/<map>.md
     uv run --no-config --script plumb_publish.py write-entries --root R --document D --answers answers.json [--dry-run]
-    uv run --no-config --script plumb_publish.py config --sha <SHA> --root R [--layout-backup B]
+    uv run --no-config --script plumb_publish.py config --sha <SHA> --root R
 
 Every command runs with its arguments as a list (no shell). A call to plumb's remote, and the `plumb config` run, use
 an explicit environment: a new empty directory as cwd and HOME, no git or uv config, no credential; PATH, the proxy and
@@ -17,6 +17,11 @@ CA variables, and uv's Python dir (from `uv python dir`) are the only values pas
 
 Exit 0: pass. Exit 1: a named failure. Exit 2: bad input. Exit 3: not applicable (no config check in CI; no
 service-layout.toml at the root). The SKILL keeps the decisions; this script only reads, checks and writes.
+
+Before `write-entries` or `config` writes a file, it prints `backup: <file> <path>` (a copy outside the repo) or
+`backup: <file> absent`, flushed. The SKILL puts back from these lines on anything from `config` but a clean exit 0;
+`config`'s own `put back: <file>` lines are its in-process fast path. SIGTERM and SIGHUP raise, so the fast path runs,
+and a run of git or plumb stops after RUN_TIMEOUT_SECONDS.
 """
 
 from __future__ import annotations
@@ -26,6 +31,7 @@ import json
 import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -51,6 +57,7 @@ PASSED_VARIABLES = (
 )
 CONFIGS = ("importlinter.composition.toml", "importlinter.edges.toml")
 LAYOUT = "service-layout.toml"
+RUN_TIMEOUT_SECONDS = 480  # shorter than the Bash timeout the SKILL gives `PP config` (600000 ms)
 
 
 class Failure(Exception):
@@ -63,6 +70,14 @@ class BadInput(Exception):
 
 class NotApplicable(Exception):
     """Nothing to do here: exit 3."""
+
+
+class Stopped(BaseException):
+    """SIGTERM or SIGHUP, raised so that `config`'s in-process put back runs (hardening, not the defence)."""
+
+
+def _stop(number: int, _frame: object) -> None:
+    raise Stopped(f"stopped by {signal.Signals(number).name}")
 
 
 # ---------------------------------------------------------------- form checks
@@ -110,9 +125,23 @@ def clean_env(home: str) -> dict[str, str]:
 
 
 def run_clean(argv: list[str]) -> subprocess.CompletedProcess[str]:
-    """Run argv (no shell) from a new empty directory in the explicit environment; delete the directory after."""
+    """Run argv (no shell) from a new empty directory in the explicit environment; delete the directory after. On a
+    timeout or any exception (a signal included), stop the child before the exception goes on: a put back must not
+    race a plumb that is still writing. The child stays in this process group, so a kill of the group reaches it."""
     with tempfile.TemporaryDirectory(prefix="plumb-publish-") as empty:
-        return subprocess.run(argv, cwd=empty, env=clean_env(empty), capture_output=True, text=True, check=False)
+        with subprocess.Popen(argv, cwd=empty, env=clean_env(empty), stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                              text=True) as process:
+            try:
+                out, err = process.communicate(timeout=RUN_TIMEOUT_SECONDS)
+            except BaseException:
+                process.terminate()
+                try:
+                    process.wait(timeout=5)
+                except subprocess.TimeoutExpired:
+                    process.kill()
+                    process.wait()
+                raise
+        return subprocess.CompletedProcess(argv, process.returncode, out, err)
 
 
 # ---------------------------------------------------------------- pin
@@ -260,7 +289,10 @@ def resolve_tag(tag: str, remote: str) -> str:
     """The commit the tag names at plumb's remote: exact refs/tags/<tag> lines only, peeled if annotated."""
     git = shutil.which("git") or "git"
     exact, peeled = f"refs/tags/{tag}", f"refs/tags/{tag}^{{}}"
-    result = run_clean([git, "ls-remote", remote, exact, peeled])
+    try:
+        result = run_clean([git, "ls-remote", remote, exact, peeled])
+    except subprocess.TimeoutExpired:
+        raise Failure(f"git ls-remote at plumb's remote did not finish in {RUN_TIMEOUT_SECONDS} s") from None
     if result.returncode != 0:
         raise Failure(f"git ls-remote at plumb's remote failed (exit {result.returncode}): {result.stderr.strip()}")
     refs: dict[str, str] = {}
@@ -474,6 +506,21 @@ def render(entries: list[tuple[Service, dict]]) -> str:
     return tomlkit.dumps(doc)
 
 
+def backup(root: Path, name: str) -> tuple[bytes | None, Path | None]:
+    """Save the file as it is outside the repo and print `backup: <file> <path>`, or `backup: <file> absent`; flushed
+    before the caller writes. Returns its bytes and the backup's path (None, None if absent)."""
+    path = root / name
+    if not path.is_file():
+        print(f"backup: {name} absent", flush=True)
+        return None, None
+    content = path.read_bytes()
+    descriptor, saved = tempfile.mkstemp(prefix=f"{name}.", suffix=".backup")  # outside the repo
+    with os.fdopen(descriptor, "wb") as handle:
+        handle.write(content)
+    print(f"backup: {name} {saved}", flush=True)
+    return content, Path(saved)
+
+
 def write_entries(root: Path, document: Path, answers: object, dry_run: bool = False) -> tuple[list[str], Path | None]:
     """Append the new entries; with dry_run, every check and no write. Returns the names and the layout's backup."""
     new, failures = new_services(root, document)
@@ -499,26 +546,22 @@ def write_entries(root: Path, document: Path, answers: object, dry_run: bool = F
     if dry_run:
         return names, None
     path = root / LAYOUT
-    old_bytes = path.read_bytes()
-    descriptor, backup = tempfile.mkstemp(prefix="service-layout.", suffix=".toml.backup")  # outside the repo
-    with os.fdopen(descriptor, "wb") as handle:
-        handle.write(old_bytes)
+    _, saved = backup(root, LAYOUT)
     temporary = path.with_name(f".{LAYOUT}.plumb-publish")
     temporary.write_bytes(text.encode("utf-8"))
     os.replace(temporary, path)
-    return names, Path(backup)
+    return names, saved
 
 
 # ---------------------------------------------------------------- config
 
 
-def config(root: Path, sha: str, layout_backup: Path | None = None) -> subprocess.CompletedProcess[str]:
-    """`plumb config` at the SHA, root as an absolute argument; on a non-zero exit both configs are put back, and the
-    layout from write-entries' backup if one is given."""
+def config(root: Path, sha: str) -> subprocess.CompletedProcess[str]:
+    """`plumb config` at the SHA, root as an absolute argument. Before plumb runs, a backup of both configs; on a
+    non-zero exit, a timeout or an exception, both configs are put back in process (the fast path). The layout is
+    write-entries' work, put back by the SKILL from its backup."""
     sha = check_sha(sha)
-    before = {name: (root / name).read_bytes() if (root / name).is_file() else None for name in CONFIGS}
-    if layout_backup is not None:
-        before[LAYOUT] = layout_backup.read_bytes()
+    before = {name: backup(root, name)[0] for name in CONFIGS}
 
     def put_back() -> None:
         for name, content in before.items():
@@ -531,7 +574,10 @@ def config(root: Path, sha: str, layout_backup: Path | None = None) -> subproces
     uvx = shutil.which("uvx") or "uvx"
     try:
         result = run_clean([uvx, "--from", f"git+{PLUMB_REMOTE}@{sha}", "plumb", "config", "--root", str(root.resolve())])
-    except BaseException:  # uvx missing, an OS error, Ctrl-C: the files go back as they were too
+    except subprocess.TimeoutExpired:
+        put_back()
+        raise Failure(f"plumb config did not finish in {RUN_TIMEOUT_SECONDS} s; stopped") from None
+    except BaseException:  # uvx missing, an OS error, Ctrl-C, SIGTERM: the configs go back as they were too
         put_back()
         raise
     if result.returncode != 0:
@@ -559,7 +605,6 @@ def main(argv: list[str] | None = None) -> int:
     c = commands.add_parser("config")
     c.add_argument("--sha", required=True)
     c.add_argument("--root", required=True)
-    c.add_argument("--layout-backup", type=Path, help="the backup write-entries printed; put back on failure")
     args = parser.parse_args(argv)
     try:
         if args.command == "pin":
@@ -582,17 +627,15 @@ def main(argv: list[str] | None = None) -> int:
                 answers = json.loads(args.answers.read_text(encoding="utf-8"))
             except (OSError, json.JSONDecodeError) as error:
                 raise BadInput(f"answers file: {error}") from error
-            names, backup = write_entries(root, args.document, answers, args.dry_run)
+            names, _ = write_entries(root, args.document, answers, args.dry_run)
             for name in names:
                 print(f"entry {'checked' if args.dry_run else 'written'}: {name}")
-            if backup is not None:
-                print(f"layout backup: {backup}")
             return EXIT_PASS
-        result = config(root, args.sha, args.layout_backup)
+        result = config(root, args.sha)
         sys.stdout.write(result.stdout)
         sys.stderr.write(result.stderr)
         return EXIT_PASS if result.returncode == 0 else EXIT_FAIL
-    except Failure as error:
+    except (Failure, Stopped) as error:
         print(f"failure: {error}", file=sys.stderr)
         return EXIT_FAIL
     except (BadInput, OSError) as error:
@@ -604,4 +647,6 @@ def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
+    signal.signal(signal.SIGTERM, _stop)
+    signal.signal(signal.SIGHUP, _stop)
     sys.exit(main())

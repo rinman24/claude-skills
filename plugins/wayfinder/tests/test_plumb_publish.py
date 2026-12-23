@@ -2,8 +2,12 @@
 
 import json
 import os
+import re
 import shutil
+import signal
 import subprocess
+import sys
+import time
 import tomllib
 from pathlib import Path
 
@@ -367,6 +371,111 @@ def test_no_layout_is_not_applicable(tmp_path: Path) -> None:
 # ---------------------------------------------------------------- config
 
 
+def put_back(root: Path, *outputs: str) -> None:
+    """The SKILL's put back rule, applied mechanically to the `backup:` lines write-entries and config printed."""
+    for line in (line for output in outputs for line in output.splitlines() if line.startswith("backup: ")):
+        _, name, where = line.split(" ", 2)
+        if where == "absent":
+            (root / name).unlink(missing_ok=True)
+        else:
+            shutil.copyfile(where, root / name)
+
+
+def script(root: Path, *args: str, **kw) -> subprocess.CompletedProcess[str]:
+    return subprocess.run([sys.executable, str(SCRIPT), *args], cwd=root, capture_output=True, text=True, check=False,
+                          **kw)
+
+
+FAKE_UVX = """#!/bin/sh
+for arg; do root=$arg; done
+printf 'new\\n' > "$root/importlinter.composition.toml"
+printf 'new\\n' > "$root/importlinter.edges.toml"
+echo $$ > "$root/../pid.tmp" && mv "$root/../pid.tmp" "$root/../fake-plumb.pid"
+exec sleep 60
+"""
+
+
+def _gone(pid: int) -> bool:
+    for _ in range(50):
+        try:
+            os.kill(pid, 0)
+        except ProcessLookupError:
+            return True
+        time.sleep(0.1)
+    return False
+
+
+@pytest.mark.parametrize("how", ["SIGTERM to the script", "SIGKILL to its process group"])
+def test_put_back_after_a_kill_while_plumb_writes(tmp_path: Path, how: str) -> None:
+    root, document = target(tmp_path)
+    edited = LAYOUT + "\n# the user's own fix, not committed\n"
+    (root / "service-layout.toml").write_text(edited, encoding="utf-8")
+    (root / "importlinter.composition.toml").write_text("old, with an uncommitted edit\n", encoding="utf-8")
+    answers = tmp_path / "answers.json"
+    answers.write_text(json.dumps(ANSWERS), encoding="utf-8")
+    written = script(root, "write-entries", "--root", ".", "--document", "design.md", "--answers", str(answers))
+    assert written.returncode == 0, written.stderr
+    fake = tmp_path / "bin"
+    fake.mkdir()
+    (fake / "uvx").write_text(FAKE_UVX, encoding="utf-8")
+    (fake / "uvx").chmod(0o755)
+    run = subprocess.Popen([sys.executable, str(SCRIPT), "config", "--sha", "a" * 40, "--root", "."], cwd=root,
+                           env={**os.environ, "PATH": f"{fake}{os.pathsep}{os.environ['PATH']}"},
+                           stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, start_new_session=True)
+    pid_file = tmp_path / "fake-plumb.pid"
+    for _ in range(300):
+        if pid_file.exists():
+            break
+        time.sleep(0.1)
+    plumb = int(pid_file.read_text())
+    assert (root / "importlinter.edges.toml").read_text() == "new\n"
+    if how.startswith("SIGTERM"):
+        os.kill(run.pid, signal.SIGTERM)
+    else:
+        os.killpg(run.pid, signal.SIGKILL)
+    out, _ = run.communicate(timeout=30)
+    assert run.returncode != 0
+    assert _gone(plumb), "plumb still running: a put back would race it"
+    put_back(root, written.stdout, out)
+    assert (root / "service-layout.toml").read_text(encoding="utf-8") == edited
+    assert (root / "importlinter.composition.toml").read_text() == "old, with an uncommitted edit\n"
+    assert not (root / "importlinter.edges.toml").exists()
+
+
+def test_put_back_after_config_refuses_a_bad_root(tmp_path: Path) -> None:
+    root, document = target(tmp_path)
+    answers = tmp_path / "answers.json"
+    answers.write_text(json.dumps(ANSWERS), encoding="utf-8")
+    written = script(root, "write-entries", "--root", ".", "--document", "design.md", "--answers", str(answers))
+    assert written.stdout.splitlines()[0].startswith("backup: service-layout.toml /")
+    refused = script(root, "config", "--sha", "a" * 40, "--root", "../x")
+    assert refused.returncode == pp.EXIT_FAIL
+    put_back(root, written.stdout, refused.stdout)
+    assert (root / "service-layout.toml").read_text(encoding="utf-8") == LAYOUT
+
+
+def test_config_prints_a_backup_of_each_config_before_plumb_runs(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+                                                                 capsys: pytest.CaptureFixture) -> None:
+    (tmp_path / "importlinter.composition.toml").write_text("old\n", encoding="utf-8")
+
+    def fake(argv: list[str]) -> subprocess.CompletedProcess[str]:
+        lines = capsys.readouterr().out.splitlines()
+        assert lines[1] == "backup: importlinter.edges.toml absent"
+        _, name, where = lines[0].split(" ", 2)
+        assert name == "importlinter.composition.toml" and Path(where).read_text() == "old\n"
+        assert tmp_path not in Path(where).parents
+        return subprocess.CompletedProcess(argv, 0, "", "")
+
+    monkeypatch.setattr(pp, "run_clean", fake)
+    assert pp.config(tmp_path, "a" * 40).returncode == 0
+
+
+def test_config_timeout_is_shorter_than_the_skills_bash_timeout() -> None:
+    skill = (SCRIPT.parent.parent / "skills" / "wayfinder" / "SKILL.md").read_text(encoding="utf-8")
+    bash_ms = int(re.search(r"Bash timeout of (\d+) ms", skill).group(1))
+    assert pp.RUN_TIMEOUT_SECONDS * 1000 < bash_ms
+
+
 def test_config_failure_puts_configs_back(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     (tmp_path / "importlinter.composition.toml").write_text("old\n", encoding="utf-8")
 
@@ -385,9 +494,9 @@ def test_config_failure_puts_configs_back(tmp_path: Path, monkeypatch: pytest.Mo
         pp.config(tmp_path, "v0.4.0")
 
 
-def test_config_puts_files_back_when_uvx_cannot_run(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_config_puts_configs_back_when_uvx_cannot_run(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+                                                      capsys: pytest.CaptureFixture) -> None:
     root, document = target(tmp_path)
-    _, backup = pp.write_entries(root, document, ANSWERS)
 
     def missing(argv: list[str]) -> subprocess.CompletedProcess[str]:
         (root / "importlinter.edges.toml").write_text("half\n", encoding="utf-8")
@@ -395,9 +504,20 @@ def test_config_puts_files_back_when_uvx_cannot_run(tmp_path: Path, monkeypatch:
 
     monkeypatch.setattr(pp, "run_clean", missing)
     with pytest.raises(FileNotFoundError):
-        pp.config(root, "a" * 40, backup)
-    assert (root / "service-layout.toml").read_text(encoding="utf-8") == LAYOUT
+        pp.config(root, "a" * 40)
     assert not (root / "importlinter.edges.toml").exists()
+    assert "put back: importlinter.edges.toml" in capsys.readouterr().err
+
+
+def test_config_timeout_puts_configs_back_as_a_failure(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    def slow(argv: list[str]) -> subprocess.CompletedProcess[str]:
+        (tmp_path / "importlinter.edges.toml").write_text("half\n", encoding="utf-8")
+        raise subprocess.TimeoutExpired(argv, pp.RUN_TIMEOUT_SECONDS)
+
+    monkeypatch.setattr(pp, "run_clean", slow)
+    with pytest.raises(pp.Failure, match="did not finish"):
+        pp.config(tmp_path, "a" * 40)
+    assert not (tmp_path / "importlinter.edges.toml").exists()
 
 
 def test_escaped_pipe_is_part_of_a_cell() -> None:
@@ -405,13 +525,15 @@ def test_escaped_pipe_is_part_of_a_cell() -> None:
         "Billing", "Invoicing", "invoice", "a", "Receipt | None", ""]
 
 
-def test_config_failure_puts_the_layout_back_from_the_backup(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_put_back_after_plumb_fails_restores_the_layout(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+                                                        capsys: pytest.CaptureFixture) -> None:
     root, document = target(tmp_path)
     edited = LAYOUT + "# the user's own fix, not committed\n"
     (root / "service-layout.toml").write_text(edited, encoding="utf-8")
-    _, backup = pp.write_entries(root, document, ANSWERS)
+    pp.write_entries(root, document, ANSWERS)
     monkeypatch.setattr(pp, "run_clean", lambda argv: subprocess.CompletedProcess(argv, 1, "", "bad"))
-    assert pp.config(root, "a" * 40, backup).returncode == 1
+    assert pp.config(root, "a" * 40).returncode == 1
+    put_back(root, capsys.readouterr().out)
     assert (root / "service-layout.toml").read_text(encoding="utf-8") == edited
 
 
@@ -439,6 +561,7 @@ def test_command_line_under_uv_from_a_path_with_a_quote(tmp_path: Path, remote: 
     assert result.stdout.splitlines() == ["entry checked: Billing", "entry checked: Shell"]
     result = run("write-entries", "--root", ".", "--document", "design.md", "--answers", str(answers))
     assert result.returncode == 0, result.stderr
-    assert result.stdout.splitlines()[-1].startswith("layout backup: ")
+    assert result.stdout.splitlines()[0].startswith("backup: service-layout.toml /")
+    assert result.stdout.splitlines()[1:] == ["entry written: Billing", "entry written: Shell"]
     assert run("new-services", "--root", ".", "--document", "design.md").stdout == ""
     assert run("new-services", "--root", "../x", "--document", "design.md").returncode == pp.EXIT_FAIL
