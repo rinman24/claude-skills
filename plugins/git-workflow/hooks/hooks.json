@@ -1,0 +1,17 @@
+{
+  "description": "Loads the git workflow rules when a session starts",
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "cat",
+            "args": ["${CLAUDE_PLUGIN_ROOT}/RULES.md"],
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

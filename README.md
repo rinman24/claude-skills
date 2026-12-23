@@ -215,3 +215,22 @@ a local committed map instead of an issue tracker, no Notes override (it never
 builds), a design document of increments as the output, Revise and Publish
 operations, over-charting rules, errands in place of tasks, the user always
 picks a prototype variant, and strictly one ticket in progress per map.
+
+### git-workflow
+
+One set of git rules for every repo, so no project needs its own copy. It:
+
+- loads [the rules](plugins/git-workflow/RULES.md) at the start of every
+  session with a hook that only prints that file: work on a feature branch in
+  its own worktree, name it `<type>/<short-description>`, reach `main` only
+  through a pull request, and leave the merge to the user. It also covers
+  typed commit messages, and rebasing before a merge commit instead of
+  squashing;
+- adds `/git-workflow`, which Claude also loads on its own before the first
+  edit in a repo. It creates the branch and worktree, rebases and opens the
+  pull request, and cleans up once the pull request has merged.
+
+The rules are instructions to Claude, not enforcement; use branch protection
+to block pushes to `main`. Install with
+`claude plugin install git-workflow@claude-skills --scope user`. See
+[docs/git-workflow-plugin-install-runbook.md](docs/git-workflow-plugin-install-runbook.md).

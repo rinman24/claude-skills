@@ -711,3 +711,33 @@ design-to-board (`docs/design-to-board/LESSONS-LEARNED.md`) still apply.
 - **Prove "no existing entry changed" by construction and by parse.** Append text only (the old file is a byte prefix), then re-parse and compare with the old parse plus the new entries; a layout that can't be extended (an inline `services` table) fails named, writing nothing.
 - **A local bare repo is plumb's remote in tests.** Real `git ls-remote`, no network, and it can hold an annotated tag, a stale tag and a branch named to fool the pattern match.
 - **A promise in the SKILL about what a script does on failure grows review findings.** T2-pub-3 review 2 had the SKILL say `config` puts the layout back on failure; review 3 found three paths where it doesn't (early argument errors, a missing backup, SIGTERM). Have the script report what it did (`put back:` lines) and the SKILL act on that report, not on the promise. Reviews went 6, 3, 5: a script makes findings cheaper to fix, not fewer.
+
+## 2026-12-19 · T2-plumb-rq-2
+
+- **Reproduce a patch's commit exactly.** `git am` gave `5a3af31` a new SHA
+  (local committer). With the App as `user.name`/`user.email` in the clone and
+  `--committer-date-is-author-date`, it came back as `5a3af31`.
+- **Run the fixtures on each commit the ruling names.** A second `git worktree`
+  of the clone at `005febd` showed fixtures 2 and 4 fail there, and 1 and 3 on
+  `5a3af31`: Juval's table, line by line.
+- **A fixture can pass for a reason other than its rule.** The clean-tree line
+  contains "escaping import"; a missing-layer test passed on a different
+  refusal. Assert the exact term with its punctuation, or test the rule
+  directly.
+- **Probe the real input format before you trust a probe.** A declaring row
+  needs an increment whose Touches names it, or plumb reads it as a referenced
+  row and the probe shows state A', not B.
+- **State the rule after the second review of the same surface.** Reviews 3
+  and 4 of `plumb check` each found cases; one stated rule ("lint-imports gets
+  only modules in the graph; …") closed three of the five, and the next review was
+  judged against the rule.
+- **A file walk on macOS needs its own case test.** `is_file()` matches any
+  case there; Python's importer does not. Match each segment against the
+  folder's entries.
+- **A handoff's `reviews/` folder is git-ignored with the rest of
+  `handoffs/`.** Copy review files to the main checkout's `handoffs/`, or they
+  go with the worktree.
+- **The unit ran well past its estimate (~60K; not measured).** Eight reviews,
+  one per commit, across two feature commits and six fix commits. A
+  rule plus fixtures for a file-system walk attracts edge cases (links, loops,
+  case, permissions); estimate for that.

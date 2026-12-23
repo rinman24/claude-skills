@@ -54,6 +54,12 @@
       "source": "./plugins/design-to-board",
       "description": "Transcribe a cleared wayfinder design document into increments on squadra's board; it never designs. Validates a `wayfinder-design/2` document (DESIGN-FORMAT checks 5–29 and 31, plus warnings), reads squadra's board, reconciles the two and writes the plan's withdrawals and queues through `squadra board`; `--dry-run` prints the plan instead.",
       "category": "productivity"
+    },
+    {
+      "name": "git-workflow",
+      "source": "./plugins/git-workflow",
+      "description": "One set of git rules for every repo: a feature branch in its own worktree, typed branch names and commits, and main only through a pull request. Loads the rules at session start and adds a skill that runs the routine.",
+      "category": "workflow"
     }
   ]
 }

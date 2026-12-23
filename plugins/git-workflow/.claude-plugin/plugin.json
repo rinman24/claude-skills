@@ -1,0 +1,8 @@
+{
+  "name": "git-workflow",
+  "version": "0.2.0",
+  "description": "One set of git rules for every repo: a feature branch in its own worktree, typed branch names and commits, and main only through a pull request. Loads the rules at session start and adds a skill that runs the routine.",
+  "author": {
+    "name": "rinman24"
+  }
+}
