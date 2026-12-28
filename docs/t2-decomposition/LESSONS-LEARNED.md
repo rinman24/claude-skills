@@ -782,3 +782,16 @@ design-to-board (`docs/design-to-board/LESSONS-LEARNED.md`) still apply.
 - **A docs-text test is cheap to get wrong on case.** Two failures came from
   "both" vs "Both" in my own assertions, not from the code. Copy the asserted
   phrase from the source text.
+
+## 2026-12-28 · T2-bsl
+
+- **GitHub's PR file list leaves `patch` out for three different reasons.** An
+  empty file, a binary file and a diff too large look alike (binary shows 0
+  changes too). Compare the added lines you read with `additions`, and treat a
+  missing `patch` as unread unless the blob is the empty one.
+- **`urllib` sends the `Authorization` header on to a redirect's target.** A
+  renamed repo answers 301. Refuse redirects when the token must stay with the
+  repo that was named.
+- **A cloud session can build an item, but not run a check that needs the App
+  token.** The keychain and `wren.sh` are only on Rich's Mac. Put that check in
+  his queue as one command.
