@@ -255,6 +255,31 @@ def test_clean_env_passes_proxy_and_ca_only(monkeypatch: pytest.MonkeyPatch) -> 
         assert env["UV_PYTHON_INSTALL_DIR"]
 
 
+def test_each_run_has_its_own_timeout(tmp_path: Path, remote: dict, monkeypatch: pytest.MonkeyPatch) -> None:
+    seen: list[float] = []
+    real = pp.run_clean
+
+    def spy(argv: list[str], timeout: float) -> subprocess.CompletedProcess[str]:
+        seen.append(timeout)
+        return real(argv, timeout) if "ls-remote" in argv else subprocess.CompletedProcess(argv, 1, "", "")
+
+    monkeypatch.setattr(pp, "run_clean", spy)
+    pp.resolve_tag("v0.1.0", remote["url"])
+    pp.config(tmp_path, "a" * 40)
+    assert seen == [pp.LS_REMOTE_TIMEOUT_SECONDS, pp.PLUMB_TIMEOUT_SECONDS]
+    assert pp.LS_REMOTE_TIMEOUT_SECONDS < pp.PLUMB_TIMEOUT_SECONDS
+
+
+def test_clean_env_survives_a_hung_uv_python_dir(monkeypatch: pytest.MonkeyPatch) -> None:
+    def hang(argv, **kw):
+        assert kw["timeout"] == pp.UV_PYTHON_DIR_TIMEOUT_SECONDS
+        raise subprocess.TimeoutExpired(argv, kw["timeout"])
+
+    monkeypatch.setattr(pp.shutil, "which", lambda name: "/bin/uv")
+    monkeypatch.setattr(pp.subprocess, "run", hang)
+    assert "UV_PYTHON_INSTALL_DIR" not in pp.clean_env("/empty")
+
+
 # ---------------------------------------------------------------- new-services and write-entries
 
 DOCUMENT = """# d
@@ -551,7 +576,7 @@ def test_config_prints_a_backup_of_each_config_before_plumb_runs(tmp_path: Path,
 def test_config_timeout_is_shorter_than_the_skills_bash_timeout() -> None:
     skill = (SCRIPT.parent.parent / "skills" / "wayfinder" / "SKILL.md").read_text(encoding="utf-8")
     bash_ms = int(re.search(r"Bash timeout of (\d+) ms", skill).group(1))
-    assert pp.RUN_TIMEOUT_SECONDS * 1000 < bash_ms
+    assert pp.PLUMB_TIMEOUT_SECONDS * 1000 < bash_ms
 
 
 def plumb_target(tmp_path: Path) -> Path:

@@ -65,7 +65,9 @@ PASSED_VARIABLES = (
 CONFIGS = ("importlinter.composition.toml", "importlinter.edges.toml")
 LAYOUT = "service-layout.toml"
 DESIGN_DIR = "docs/design"
-RUN_TIMEOUT_SECONDS = 480  # shorter than the Bash timeout the SKILL gives `PP config` (600000 ms)
+PLUMB_TIMEOUT_SECONDS = 480  # shorter than the Bash timeout the SKILL gives `PP config` (600000 ms; a test)
+LS_REMOTE_TIMEOUT_SECONDS = 60  # a hang guard only: pin writes nothing and has no Bash timeout to stay under
+UV_PYTHON_DIR_TIMEOUT_SECONDS = 30  # a hang guard; without the answer, uv finds its Python by its own default
 
 
 class Failure(Exception):
@@ -131,21 +133,25 @@ def clean_env(home: str) -> dict[str, str]:
     env.update({name: os.environ[name] for name in PASSED_VARIABLES if name in os.environ})
     uv = shutil.which("uv")
     if uv:
-        found = subprocess.run([uv, "--no-config", "python", "dir"], capture_output=True, text=True, check=False)
+        try:
+            found = subprocess.run([uv, "--no-config", "python", "dir"], capture_output=True, text=True, check=False,
+                                   timeout=UV_PYTHON_DIR_TIMEOUT_SECONDS)
+        except subprocess.TimeoutExpired:
+            return env
         if found.returncode == 0 and found.stdout.strip():
             env["UV_PYTHON_INSTALL_DIR"] = found.stdout.strip()
     return env
 
 
-def run_clean(argv: list[str]) -> subprocess.CompletedProcess[str]:
+def run_clean(argv: list[str], timeout: float) -> subprocess.CompletedProcess[str]:
     """Run argv (no shell) from a new empty directory in the explicit environment; delete the directory after. On a
-    timeout or any exception (a signal included), stop the child before the exception goes on: a put back must not
+    timeout (seconds) or any exception (a signal included), stop the child before the exception goes on: a put back must not
     race a plumb that is still writing. The child stays in this process group, so a kill of the group reaches it."""
     with tempfile.TemporaryDirectory(prefix="plumb-publish-") as empty:
         with subprocess.Popen(argv, cwd=empty, env=clean_env(empty), stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                               text=True) as process:
             try:
-                out, err = process.communicate(timeout=RUN_TIMEOUT_SECONDS)
+                out, err = process.communicate(timeout=timeout)
             except BaseException:
                 process.terminate()
                 try:
@@ -333,9 +339,9 @@ def resolve_tag(tag: str, remote: str) -> str:
     git = shutil.which("git") or "git"
     exact, peeled = f"refs/tags/{tag}", f"refs/tags/{tag}^{{}}"
     try:
-        result = run_clean([git, "ls-remote", remote, exact, peeled])
+        result = run_clean([git, "ls-remote", remote, exact, peeled], timeout=LS_REMOTE_TIMEOUT_SECONDS)
     except subprocess.TimeoutExpired:
-        raise Failure(f"git ls-remote at plumb's remote did not finish in {RUN_TIMEOUT_SECONDS} s") from None
+        raise Failure(f"git ls-remote at plumb's remote did not finish in {LS_REMOTE_TIMEOUT_SECONDS} s") from None
     if result.returncode != 0:
         raise Failure(f"git ls-remote at plumb's remote failed (exit {result.returncode}): {result.stderr.strip()}")
     refs: dict[str, str] = {}
@@ -626,9 +632,10 @@ def config(root: Path, sha: str) -> subprocess.CompletedProcess[str]:
     try:
         plumb_copy(root, copy)
         try:
-            result = run_clean([uvx, "--from", f"git+{PLUMB_REMOTE}@{sha}", "plumb", "config", "--root", str(copy)])
+            result = run_clean([uvx, "--from", f"git+{PLUMB_REMOTE}@{sha}", "plumb", "config", "--root", str(copy)],
+                               timeout=PLUMB_TIMEOUT_SECONDS)
         except subprocess.TimeoutExpired:
-            raise Failure(f"plumb config did not finish in {RUN_TIMEOUT_SECONDS} s; stopped") from None
+            raise Failure(f"plumb config did not finish in {PLUMB_TIMEOUT_SECONDS} s; stopped") from None
         shown = str(root.resolve())
         result = subprocess.CompletedProcess(result.args, result.returncode,
                                              result.stdout.replace(str(copy), shown),
