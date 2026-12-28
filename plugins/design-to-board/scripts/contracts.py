@@ -281,3 +281,42 @@ class BoardWriteError(Exception):
         super().__init__(message)
         self.exit_code = exit_code
         self.message = message
+
+
+# DB-D23's verdicts on a blind-spot list entry (T2-D39 (5)). Triage gives them at map close, by hand.
+VERDICTS = ("squadra defect", "check defect", "none")
+
+
+@dataclass(frozen=True, slots=True)
+class DeliveredMap:
+    """What a blind-spot list is about: the target repo (`owner/name`), its package's path from the repo root, and the
+    map's merged PRs."""
+
+    repo: str
+    package: str
+    prs: tuple[int, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class ChangedFile:
+    """One file a merged PR changed. `previous_path` is set on a rename or copy. `patch` is its hunks, "" when it adds no
+    lines, None when GitHub doesn't give every added line (a binary file, a diff too large)."""
+
+    pr: int
+    path: str
+    previous_path: str | None
+    patch: str | None
+
+
+@dataclass(frozen=True, slots=True)
+class BlindSpot:
+    """One entry of the blind-spot list. `verdict` is an empty slot for one of VERDICTS; design-to-board never fills it."""
+
+    path: str
+    pr: int
+    reason: str
+    verdict: str = ""
+
+
+class MergedChangeReadError(Exception):
+    """GitHub gave no complete answer about a map's merged PRs, so there is no blind-spot list."""
