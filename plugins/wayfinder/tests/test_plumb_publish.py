@@ -580,6 +580,21 @@ def test_config_timeout_is_shorter_than_the_skills_bash_timeout() -> None:
     assert pp.PLUMB_TIMEOUT_SECONDS * 1000 < bash_ms
 
 
+def test_run_clean_timeout_survives_a_cleanup_error(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Review 4 #1: a grandchild still writing under HOME makes the directory delete fail; the timeout must still be
+    the exception that goes on, not an OSError (which main reports as bad input)."""
+    real = shutil.rmtree
+
+    def not_empty(path, ignore_errors=False, *args, **kwargs):
+        if not ignore_errors:
+            raise OSError(66, "Directory not empty", str(path))
+        real(path, ignore_errors=True)
+
+    monkeypatch.setattr(shutil, "rmtree", not_empty)
+    with pytest.raises(subprocess.TimeoutExpired):
+        pp.run_clean([sys.executable, "-c", "import time; time.sleep(30)"], timeout=0.5)
+
+
 def plumb_target(tmp_path: Path) -> Path:
     root, _ = target(tmp_path)
     put(root, "docs/design/a.md", "# a\n")

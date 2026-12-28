@@ -146,8 +146,11 @@ def clean_env(home: str) -> dict[str, str]:
 def run_clean(argv: list[str], timeout: float) -> subprocess.CompletedProcess[str]:
     """Run argv (no shell) from a new empty directory in the explicit environment; delete the directory after. On a
     timeout (seconds) or any exception (a signal included), stop the child before the exception goes on: a put back must not
-    race a plumb that is still writing. The child stays in this process group, so a kill of the group reaches it."""
-    with tempfile.TemporaryDirectory(prefix="plumb-publish-") as empty:
+    race a plumb that is still writing. The child stays in this process group, so a kill of the group reaches it. The
+    directory delete ignores errors (review 4 #1): a grandchild still writing under HOME must not replace the timeout or
+    signal with an OSError, which main reports as bad input."""
+    empty = tempfile.mkdtemp(prefix="plumb-publish-")
+    try:
         with subprocess.Popen(argv, cwd=empty, env=clean_env(empty), stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                               text=True) as process:
             try:
@@ -160,7 +163,9 @@ def run_clean(argv: list[str], timeout: float) -> subprocess.CompletedProcess[st
                     process.kill()
                     process.wait()
                 raise
-        return subprocess.CompletedProcess(argv, process.returncode, out, err)
+    finally:
+        shutil.rmtree(empty, ignore_errors=True)
+    return subprocess.CompletedProcess(argv, process.returncode, out, err)
 
 
 # ---------------------------------------------------------------- pin
