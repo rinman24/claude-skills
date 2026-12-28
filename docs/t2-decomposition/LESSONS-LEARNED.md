@@ -750,4 +750,8 @@ design-to-board (`docs/design-to-board/LESSONS-LEARNED.md`) still apply.
   ends a run, reaches it, and test that kill.
 - **Two instructions in one handoff can conflict on one word.** "The word stray leaves the SKILL" and Eric's
   `_Avoid_: stray, orphan` disagree. An _Avoid_ list is where a rejected word belongs; the test allows it only there.
-
+- **A fake that `exec`s hides grandchildren.** The kill fixture's fake uvx ended in `exec sleep`, so it had no child
+  for the test to find; a forking fake showed the old `config` lost the race on SIGTERM too (Juval). Fake the real
+  process tree, or remove the need for it: plumb now writes into a copy, so who survives a kill no longer matters.
+- **Answer an advisor's blocking questions from the source before ruling.** Reading plumb's config code (eight
+  file-system calls) and one timed run settled both of Juval's questions in a few minutes.
