@@ -1,9 +1,7 @@
 """plumb_publish.py (T2-pub-3). A local bare repo stands in for plumb's remote, so tag resolution runs real git.
 
-Needs the script's PEP 723 packages and Python >= 3.11; without them this module is skipped, so the other wayfinder
-tests still run (review 4 #2). Full run:
-uv run --no-config --no-project --python '>=3.11' --with pytest --with pyyaml==6.0.2 --with tomlkit==0.13.2 \
-    pytest -q plugins/wayfinder/tests
+Needs the script's PEP 723 requirements; without them this module is skipped, so the other wayfinder tests still run,
+and test_plumb_publish_requirements.py fails with the full-run command (review 4 #2).
 """
 
 import json
@@ -18,9 +16,9 @@ from pathlib import Path
 
 import pytest
 
-tomllib = pytest.importorskip("tomllib", reason="needs Python >= 3.11")
-pytest.importorskip("yaml", reason="needs pyyaml (see the module docstring)")
-pytest.importorskip("tomlkit", reason="needs tomlkit (see the module docstring)")
+tomllib = pytest.importorskip("tomllib", reason="needs Python >= 3.11 (see test_plumb_publish_requirements.py)")
+pytest.importorskip("yaml", reason="needs pyyaml (see test_plumb_publish_requirements.py)")
+pytest.importorskip("tomlkit", reason="needs tomlkit (see test_plumb_publish_requirements.py)")
 
 import plumb_publish as pp  # noqa: E402
 
