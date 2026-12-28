@@ -117,6 +117,10 @@ _Avoid_: coverage
 A module, a package or a plain `.py` file, directly under a layer or grouping package, that the service layout places as no service, exemption or grouping package. The import-direction check and the conformance check refuse a tree that has one.
 _Avoid_: unplaced package, undeclared package
 
+**Unlisted module**:
+A module in the import graph, under the target's package, for which plumb's listing of that package has no file. The import rules read it and plumb's own rules do not. The import-direction check and the conformance check refuse a tree that has one.
+_Avoid_: unread module, symlinked module, coverage
+
 **Config check**:
 The check that runs on every PR and fails when the committed generated config differs from what plumb generates now.
 _Avoid_: drift check, sync
@@ -128,7 +132,7 @@ The config check's finding: the committed generated config no longer matches the
 What a check reports about the code: a forbidden import, a stale config, or a match, surplus or shortfall.
 
 **Refusal**:
-A check's exit 2: it names input it cannot evaluate (a malformed service layout, an unread file, an unplaced module). Never a finding and never a pass.
+A check's exit 2: it names input it cannot evaluate (a malformed service layout, an unread file, an unplaced module, an unlisted module). Never a finding and never a pass.
 _Avoid_: failure to evaluate, malformed input, error
 
 ### Conformance once per delivered map

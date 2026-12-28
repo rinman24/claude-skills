@@ -768,3 +768,17 @@ design-to-board (`docs/design-to-board/LESSONS-LEARNED.md`) still apply.
   (nits, pre-existing) is in the agent's last JSON block; save both.
 - **A ruling that names one kind (service) leaves a gap for the next kind
   (exemption).** Ask before you build, not after; here Juval closed it.
+
+## T2-plumb-rq-r7b (2026-12-28)
+
+- **argparse's `help=` on a subparser does not show in `<sub> --help`.** It shows
+  only in the parent's command list. Set `description=` too, and test the
+  subcommand's own `--help`.
+- **Thread a value object, not copies of its fields.** `ImportsReport` copied
+  `Refusals`' fields; a third refusal would have needed four edits. Holding the
+  `Refusals` value gave the new field one owner, and Juval's grep stayed clean.
+- **Ask the board while you build the parts that do not need the answer.** Eric
+  ran in the background while F9 was built; no time lost on the noun.
+- **A docs-text test is cheap to get wrong on case.** Two failures came from
+  "both" vs "Both" in my own assertions, not from the code. Copy the asserted
+  phrase from the source text.
