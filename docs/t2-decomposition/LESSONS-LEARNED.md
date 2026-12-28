@@ -751,3 +751,20 @@ design-to-board (`docs/design-to-board/LESSONS-LEARNED.md`) still apply.
 - **A term's head noun is part of the rule.** "Unplaced package" for a `.py`
   file sent the reader to a folder that doesn't exist; widen the noun, not only
   the definition (Eric).
+
+## T2-plumb-rq-r7 (2026-12-28)
+
+- **Probe each half of a finding against every reader.** F1's symlink half looked
+  false because lint-imports (grimp) saw the edge; plumb's own rules read a
+  different file list. A finding about "which files are read" needs one probe
+  per reader.
+- **The Bash tool runs zsh: an unquoted `$files` is one argument.** Use
+  `${=files}` or an array when you pass a path list to `app_commit.py`. It
+  failed with HTTP 422 ("Invalid tree info", an empty tree).
+- **Write probe output outside the repo you commit from.** A `cd` into the
+  clone plus relative output paths put `.out` files into a commit;
+  `git add -A` took them. Check `git diff-tree --name-only` before each push.
+- **`/code-review` reports only what survives its defaults.** The full list
+  (nits, pre-existing) is in the agent's last JSON block; save both.
+- **A ruling that names one kind (service) leaves a gap for the next kind
+  (exemption).** Ask before you build, not after; here Juval closed it.
