@@ -790,3 +790,18 @@ design-to-board (`docs/design-to-board/LESSONS-LEARNED.md`) still apply.
   (nits, pre-existing) is in the agent's last JSON block; save both.
 - **A ruling that names one kind (service) leaves a gap for the next kind
   (exemption).** Ask before you build, not after; here Juval closed it.
+
+## 2026-12-28 · T2-pub-3 (review 4)
+
+- **A skip guard can turn a loud red into a quiet green.** Fix #2's
+  `importorskip` saved the other tests but made "1 skipped, exit 0" the
+  progress report. When a module needs extra packages, skip it so the others
+  run, and add one test that fails, naming what is missing and the full-run
+  command (Juval). Read the requirements from the one place they are written.
+- **Give a ruling its number when it merges, not only when it is ruled.**
+  Two branches both took T2-D50 and T2-D51. Before the merge, check
+  `origin/main` and renumber the branch's own rulings in the ledger, the
+  handoffs and the board session files.
+- **Read the SHA from the commit's output before you start a review range.**
+  A range typed before the commit existed sent one review to the wrong
+  commits; it was stopped and run again.
