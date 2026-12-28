@@ -269,7 +269,9 @@ def _local_template(template: str) -> str | None:
 def includes(path: Path, repo: Path) -> list[Path]:
     """The repo files a CI file runs: GitHub `uses: ./…` (a local action's action.yml, or a reusable workflow), and
     Azure `template:` paths with no `@resource` or with `@self` (Azure's rule: relative to the including file, or to
-    the repo with a leading `/`). plumb's own template path is plumb's step, not followed."""
+    the repo with a leading `/`). The template string, minus any `@resource` and a leading `/`, equal to
+    `ci/azure/plumb.yml`, is plumb's step and is never followed: identity by the literal string, not the resolved
+    path, for any resource alias (the alias is the user's choice)."""
     found = []
     for node in (node for document in _documents(path, str(path.relative_to(repo)))[1] for node in _walk(document)):
         step = _mapping(node)

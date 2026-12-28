@@ -209,8 +209,9 @@ def test_azure_template_at_self_is_a_local_include(tmp_path: Path, remote: dict)
 
 
 def test_the_targets_own_plumb_template_path_at_self_is_plumbs_step(tmp_path: Path, remote: dict) -> None:
-    """Decided (T2-pub-3): `ci/azure/plumb.yml@self` is read as plumb's step, by its version, as the same path with
-    no resource is; the target's own file at that path is not followed."""
+    """Decided (T2-pub-3; Juval 2026-12-23 agreed): the template string, minus any `@resource` and a leading `/`,
+    equal to `ci/azure/plumb.yml`, is plumb's step and is never followed. So `ci/azure/plumb.yml@self` is read by its
+    version, as the same string with no resource is, and the target's own file at that path is not followed."""
     put(tmp_path, "azure-pipelines.yml", azure_step("v0.1.0").replace("@plumb", "@self"))
     put(tmp_path, "ci/azure/plumb.yml", "steps:\n  - template: ../../other.yml\n")
     put(tmp_path, "other.yml", azure_step("v0.2.0"))
