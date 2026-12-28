@@ -1,0 +1,1 @@
+../../wayfinder/scripts/settled_terms_check.py
