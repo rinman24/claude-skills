@@ -234,3 +234,34 @@ The rules are instructions to Claude, not enforcement; use branch protection
 to block pushes to `main`. Install with
 `claude plugin install git-workflow@claude-skills --scope user`. See
 [docs/git-workflow-plugin-install-runbook.md](docs/git-workflow-plugin-install-runbook.md).
+
+### goldfish
+
+Reviews a pull request with small reviewers that each start fresh and answer
+one question. Type `/goldfish-pr <PR>` (Claude won't load it on its own), in
+the session that knows the project. It:
+
+- finds the plan behind the pull request: from the branch to the board item, to
+  the item's `Origin`, to the design document on the base branch;
+- starts up to four **goldfish**: Bugs (the built-in `/code-review high`), Plan
+  match (does it deliver the plan, and nothing extra?), Architecture (does it
+  keep the approved services and layers, beyond what plumb's import checks
+  see?) and Zoom out (is it too complicated, or does it already exist?);
+- sorts every finding as Settled, Fix now, Later or Your call, using the
+  repo's ledgers and ADRs and an admission rule;
+- fixes what qualifies and repeats with new goldfish on the changes, until a
+  round is clean or after three rounds. `--report-only` stops after one sort.
+
+It never merges, and a goldfish that couldn't run is reported as `not run`,
+never as clean. `board-juval` is an optional consult when the design itself is
+in doubt. Install with
+`claude plugin install goldfish@claude-skills --scope user`. See
+[docs/goldfish-plugin-install-runbook.md](docs/goldfish-plugin-install-runbook.md).
+
+The method, and the Zoom out reviewer, are adapted from
+[google/elephant-goldfish-model](https://github.com/google/elephant-goldfish-model)
+(commit `b60338c`), Apache License 2.0; the license is in
+[plugins/goldfish/LICENSE](plugins/goldfish/LICENSE). Changes from upstream: it
+reviews code changes instead of design documents, adds the Plan match and
+Architecture reviewers, sorts findings against past decisions, and stops after
+one clean round or three rounds in all.
