@@ -458,25 +458,24 @@ def script(root: Path, *args: str, **kw) -> subprocess.CompletedProcess[str]:
 
 FAKE_UVX = """#!/bin/sh
 for arg; do root=$arg; done
-printf 'new\\n' > "$root/importlinter.composition.toml"
-printf 'new\\n' > "$root/importlinter.edges.toml"
-echo $$ > "$root/../pid.tmp" && mv "$root/../pid.tmp" "$root/../fake-plumb.pid"
-exec sleep 60
+writer() {{
+  printf 'new\\n' > "$root/importlinter.composition.toml"
+  printf 'new\\n' > "$root/importlinter.edges.toml"
+  touch "{marks}/ready"
+  sleep 1.5
+  printf 'second\\n' > "$root/importlinter.composition.toml"
+  printf 'second\\n' > "$root/importlinter.edges.toml"
+  touch "{marks}/second"
+}}
+writer &
+wait
 """
 
 
-def _gone(pid: int) -> bool:
-    for _ in range(50):
-        try:
-            os.kill(pid, 0)
-        except ProcessLookupError:
-            return True
-        time.sleep(0.1)
-    return False
-
-
-@pytest.mark.parametrize("how", ["SIGTERM to the script", "SIGKILL to its process group"])
+@pytest.mark.parametrize("how", ["SIGTERM to the script", "SIGKILL to its process group", "SIGKILL to the script"])
 def test_put_back_after_a_kill_while_plumb_writes(tmp_path: Path, how: str) -> None:
+    """Juval (2026-12-23): a fake uvx forks a child that writes both configs, sleeps, then writes them again; kill;
+    apply the put back rule; wait past the second write; the repo's files are as before."""
     root, document = target(tmp_path)
     edited = LAYOUT + "\n# the user's own fix, not committed\n"
     (root / "service-layout.toml").write_text(edited, encoding="utf-8")
@@ -485,31 +484,38 @@ def test_put_back_after_a_kill_while_plumb_writes(tmp_path: Path, how: str) -> N
     answers.write_text(json.dumps(ANSWERS), encoding="utf-8")
     written = script(root, "write-entries", "--root", ".", "--document", "design.md", "--answers", str(answers))
     assert written.returncode == 0, written.stderr
-    fake = tmp_path / "bin"
+    marks, fake = tmp_path / "marks", tmp_path / "bin"
+    marks.mkdir()
     fake.mkdir()
-    (fake / "uvx").write_text(FAKE_UVX, encoding="utf-8")
+    (fake / "uvx").write_text(FAKE_UVX.format(marks=marks), encoding="utf-8")
     (fake / "uvx").chmod(0o755)
     run = subprocess.Popen([sys.executable, str(SCRIPT), "config", "--sha", "a" * 40, "--root", "."], cwd=root,
                            env={**os.environ, "PATH": f"{fake}{os.pathsep}{os.environ['PATH']}"},
                            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, start_new_session=True)
-    pid_file = tmp_path / "fake-plumb.pid"
-    for _ in range(300):
-        if pid_file.exists():
-            break
-        time.sleep(0.1)
-    plumb = int(pid_file.read_text())
-    assert (root / "importlinter.edges.toml").read_text() == "new\n"
-    if how.startswith("SIGTERM"):
-        os.kill(run.pid, signal.SIGTERM)
-    else:
-        os.killpg(run.pid, signal.SIGKILL)
-    out, _ = run.communicate(timeout=30)
-    assert run.returncode != 0
-    assert _gone(plumb), "plumb still running: a put back would race it"
-    put_back(root, written.stdout, out)
-    assert (root / "service-layout.toml").read_text(encoding="utf-8") == edited
-    assert (root / "importlinter.composition.toml").read_text() == "old, with an uncommitted edit\n"
-    assert not (root / "importlinter.edges.toml").exists()
+    try:
+        for _ in range(300):
+            if (marks / "ready").exists():
+                break
+            time.sleep(0.1)
+        assert (marks / "ready").exists()
+        if how == "SIGTERM to the script":
+            os.kill(run.pid, signal.SIGTERM)
+        elif how == "SIGKILL to the script":
+            os.kill(run.pid, signal.SIGKILL)
+        else:
+            os.killpg(run.pid, signal.SIGKILL)
+        out, _ = run.communicate(timeout=30)
+        assert run.returncode != 0
+        put_back(root, written.stdout, out)
+        time.sleep(2.5)  # past the child's second write, if it is still running
+        assert (root / "service-layout.toml").read_text(encoding="utf-8") == edited
+        assert (root / "importlinter.composition.toml").read_text() == "old, with an uncommitted edit\n"
+        assert not (root / "importlinter.edges.toml").exists()
+    finally:
+        try:
+            os.killpg(run.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
 
 
 def test_put_back_after_config_refuses_a_bad_root(tmp_path: Path) -> None:
@@ -528,12 +534,14 @@ def test_config_prints_a_backup_of_each_config_before_plumb_runs(tmp_path: Path,
                                                                  capsys: pytest.CaptureFixture) -> None:
     (tmp_path / "importlinter.composition.toml").write_text("old\n", encoding="utf-8")
 
-    def fake(argv: list[str]) -> subprocess.CompletedProcess[str]:
+    def fake(argv: list[str], **_) -> subprocess.CompletedProcess[str]:
         lines = capsys.readouterr().out.splitlines()
         assert lines[1] == "backup: importlinter.edges.toml absent"
         _, name, where = lines[0].split(" ", 2)
         assert name == "importlinter.composition.toml" and Path(where).read_text() == "old\n"
         assert tmp_path not in Path(where).parents
+        for name in pp.CONFIGS:
+            (Path(argv[-1]) / name).write_text("new\n", encoding="utf-8")
         return subprocess.CompletedProcess(argv, 0, "", "")
 
     monkeypatch.setattr(pp, "run_clean", fake)
@@ -546,48 +554,95 @@ def test_config_timeout_is_shorter_than_the_skills_bash_timeout() -> None:
     assert pp.RUN_TIMEOUT_SECONDS * 1000 < bash_ms
 
 
-def test_config_failure_puts_configs_back(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    (tmp_path / "importlinter.composition.toml").write_text("old\n", encoding="utf-8")
+def plumb_target(tmp_path: Path) -> Path:
+    root, _ = target(tmp_path)
+    put(root, "docs/design/a.md", "# a\n")
+    put(root, "docs/notes.md", "not read by plumb\n")
+    (root / "importlinter.composition.toml").write_text("old\n", encoding="utf-8")
+    return root
 
-    def fake(argv: list[str]) -> subprocess.CompletedProcess[str]:
-        assert argv[1:4] == ["--from", f"git+{pp.PLUMB_REMOTE}@{'a' * 40}", "plumb"]
-        assert argv[-2:] == ["--root", str(tmp_path.resolve())]
+
+def test_config_runs_plumb_on_a_copy_and_moves_the_configs_in_on_exit_0(tmp_path: Path,
+                                                                        monkeypatch: pytest.MonkeyPatch) -> None:
+    root = plumb_target(tmp_path)
+    copies: list[Path] = []
+
+    def fake(argv: list[str], **_) -> subprocess.CompletedProcess[str]:
+        assert argv[1:4] == ["--from", f"git+{pp.PLUMB_REMOTE}@{'a' * 40}", "plumb"] and argv[-2] == "--root"
+        copy = Path(argv[-1])
+        copies.append(copy)
+        assert root.resolve() not in copy.parents and copy != root.resolve()
+        assert sorted(str(p.relative_to(copy)) for p in copy.rglob("*") if p.is_file()) == [
+            "docs/design/a.md", "importlinter.composition.toml", "service-layout.toml"]
+        assert (copy / "service-layout.toml").read_bytes() == (root / "service-layout.toml").read_bytes()
         for name in pp.CONFIGS:
-            (tmp_path / name).write_text("new\n", encoding="utf-8")
+            (copy / name).write_text("new\n", encoding="utf-8")
+        return subprocess.CompletedProcess(argv, 0, f"wrote in {copy}", "")
+
+    monkeypatch.setattr(pp, "run_clean", fake)
+    result = pp.config(root, "a" * 40)
+    assert result.returncode == 0 and str(copies[0]) not in result.stdout and str(root.resolve()) in result.stdout
+    assert [(root / name).read_text() for name in pp.CONFIGS] == ["new\n", "new\n"]
+    assert not copies[0].exists()
+
+
+def test_config_failure_leaves_the_repo_unchanged(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    root = plumb_target(tmp_path)
+
+    def fake(argv: list[str], **_) -> subprocess.CompletedProcess[str]:
+        for name in pp.CONFIGS:
+            (Path(argv[-1]) / name).write_text("new\n", encoding="utf-8")
         return subprocess.CompletedProcess(argv, 2, "", "bad layout")
 
     monkeypatch.setattr(pp, "run_clean", fake)
-    assert pp.config(tmp_path, "a" * 40).returncode == 2
-    assert (tmp_path / "importlinter.composition.toml").read_text(encoding="utf-8") == "old\n"
-    assert not (tmp_path / "importlinter.edges.toml").exists()
-    with pytest.raises(pp.Failure):
-        pp.config(tmp_path, "v0.4.0")
-
-
-def test_config_puts_configs_back_when_uvx_cannot_run(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
-                                                      capsys: pytest.CaptureFixture) -> None:
-    root, document = target(tmp_path)
-
-    def missing(argv: list[str]) -> subprocess.CompletedProcess[str]:
-        (root / "importlinter.edges.toml").write_text("half\n", encoding="utf-8")
-        raise FileNotFoundError("uvx")
-
-    monkeypatch.setattr(pp, "run_clean", missing)
-    with pytest.raises(FileNotFoundError):
-        pp.config(root, "a" * 40)
+    assert pp.config(root, "a" * 40).returncode == 2
+    assert (root / "importlinter.composition.toml").read_text() == "old\n"
     assert not (root / "importlinter.edges.toml").exists()
-    assert "put back: importlinter.edges.toml" in capsys.readouterr().err
+    with pytest.raises(pp.Failure):
+        pp.config(root, "v0.4.0")
 
 
-def test_config_timeout_puts_configs_back_as_a_failure(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    def slow(argv: list[str]) -> subprocess.CompletedProcess[str]:
-        (tmp_path / "importlinter.edges.toml").write_text("half\n", encoding="utf-8")
-        raise subprocess.TimeoutExpired(argv, pp.RUN_TIMEOUT_SECONDS)
+def test_config_leaves_the_repo_unchanged_when_uvx_cannot_run_or_times_out(tmp_path: Path,
+                                                                           monkeypatch: pytest.MonkeyPatch) -> None:
+    root = plumb_target(tmp_path)
+    for error, raised in ((FileNotFoundError("uvx"), FileNotFoundError),
+                          (subprocess.TimeoutExpired("uvx", 1), pp.Failure)):
+        def fail(argv: list[str], error=error, **_) -> subprocess.CompletedProcess[str]:
+            (Path(argv[-1]) / "importlinter.edges.toml").write_text("half\n", encoding="utf-8")
+            raise error
 
-    monkeypatch.setattr(pp, "run_clean", slow)
-    with pytest.raises(pp.Failure, match="did not finish"):
-        pp.config(tmp_path, "a" * 40)
-    assert not (tmp_path / "importlinter.edges.toml").exists()
+        monkeypatch.setattr(pp, "run_clean", fail)
+        with pytest.raises(raised):
+            pp.config(root, "a" * 40)
+        assert (root / "importlinter.composition.toml").read_text() == "old\n"
+        assert not (root / "importlinter.edges.toml").exists()
+
+
+def test_config_puts_back_a_config_moved_in_when_the_second_move_fails(tmp_path: Path,
+                                                                       monkeypatch: pytest.MonkeyPatch,
+                                                                       capsys: pytest.CaptureFixture) -> None:
+    root = plumb_target(tmp_path)
+
+    def fake(argv: list[str], **_) -> subprocess.CompletedProcess[str]:
+        for name in pp.CONFIGS:
+            (Path(argv[-1]) / name).write_text("new\n", encoding="utf-8")
+        return subprocess.CompletedProcess(argv, 0, "", "")
+
+    real, calls = os.replace, []
+
+    def replace(src, dst) -> None:
+        calls.append(dst)
+        if len(calls) == 2:
+            raise OSError("disk full")
+        real(src, dst)
+
+    monkeypatch.setattr(pp, "run_clean", fake)
+    monkeypatch.setattr(pp.os, "replace", replace)
+    with pytest.raises(OSError):
+        pp.config(root, "a" * 40)
+    assert (root / "importlinter.composition.toml").read_text() == "old\n"
+    assert not (root / "importlinter.edges.toml").exists()
+    assert "put back: importlinter.composition.toml" in capsys.readouterr().err
 
 
 def test_escaped_pipe_is_part_of_a_cell() -> None:
@@ -601,7 +656,7 @@ def test_put_back_after_plumb_fails_restores_the_layout(tmp_path: Path, monkeypa
     edited = LAYOUT + "# the user's own fix, not committed\n"
     (root / "service-layout.toml").write_text(edited, encoding="utf-8")
     pp.write_entries(root, document, ANSWERS)
-    monkeypatch.setattr(pp, "run_clean", lambda argv: subprocess.CompletedProcess(argv, 1, "", "bad"))
+    monkeypatch.setattr(pp, "run_clean", lambda argv, **_: subprocess.CompletedProcess(argv, 1, "", "bad"))
     assert pp.config(root, "a" * 40).returncode == 1
     put_back(root, capsys.readouterr().out)
     assert (root / "service-layout.toml").read_text(encoding="utf-8") == edited

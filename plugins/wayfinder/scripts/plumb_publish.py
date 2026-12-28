@@ -21,8 +21,9 @@ decisions; this script only reads, checks and writes. Every line prefix the scri
 
 Before `write-entries` or `config` writes a file, it prints `backup: <file> <path>` (a copy outside the repo) or
 `backup: <file> absent`, flushed. The SKILL puts back from these lines on anything from `config` but a clean exit 0;
-`config`'s own `put back: <file>` lines are its in-process fast path. SIGTERM and SIGHUP raise, so the fast path runs,
-and a run of git or plumb stops after RUN_TIMEOUT_SECONDS.
+`config`'s own `put back: <file>` lines are its in-process fast path. `config` runs plumb on a copy of what plumb
+reads in a temporary directory and moves the configs into the repo only on exit 0, so a plumb left running by a kill
+writes where nobody reads. SIGTERM and SIGHUP raise, and a run of git or plumb stops after its timeout.
 """
 
 from __future__ import annotations
@@ -63,6 +64,7 @@ PASSED_VARIABLES = (
 )
 CONFIGS = ("importlinter.composition.toml", "importlinter.edges.toml")
 LAYOUT = "service-layout.toml"
+DESIGN_DIR = "docs/design"
 RUN_TIMEOUT_SECONDS = 480  # shorter than the Bash timeout the SKILL gives `PP config` (600000 ms)
 
 
@@ -599,33 +601,62 @@ def write_entries(root: Path, document: Path, answers: object, dry_run: bool = F
 # ---------------------------------------------------------------- config
 
 
+def plumb_copy(root: Path, copy: Path) -> None:
+    """Copy what `plumb config` reads into copy: the layout, `docs/design/*.md` and both configs (plumb v0.4.0 reads
+    nothing else under --root). If a later plumb reads more, the target's config-check, run on the real repo, fails."""
+    for name in (LAYOUT, *CONFIGS):
+        if (root / name).is_file():
+            shutil.copyfile(root / name, copy / name)
+    design = root / DESIGN_DIR
+    if design.is_dir():
+        (copy / DESIGN_DIR).mkdir(parents=True)
+        for document in sorted(design.glob("*.md")):
+            if document.is_file():
+                shutil.copyfile(document, copy / DESIGN_DIR / document.name)
+
+
 def config(root: Path, sha: str) -> subprocess.CompletedProcess[str]:
-    """`plumb config` at the SHA, root as an absolute argument. Before plumb runs, a backup of both configs; on a
-    non-zero exit, a timeout or an exception, both configs are put back in process (the fast path). The layout is
-    write-entries' work, put back by the SKILL from its backup."""
+    """`plumb config` at the SHA, on a copy of what it reads in a new temporary directory, never in the repo: a plumb
+    left running by a kill writes where nobody reads. Only on exit 0 are the two configs moved in, one `os.replace`
+    each. Before that, a backup of both configs; if the second move fails, the first is put back in process."""
     sha = check_sha(sha)
     before = {name: backup(root, name)[0] for name in CONFIGS}
-
-    def put_back() -> None:
-        for name, content in before.items():
-            if content is None:
-                (root / name).unlink(missing_ok=True)
-            else:
-                (root / name).write_bytes(content)
-            print(f"{PUT_BACK} {name}", file=sys.stderr)
-
     uvx = shutil.which("uvx") or "uvx"
+    copy = Path(tempfile.mkdtemp(prefix="plumb-root-")).resolve()
     try:
-        result = run_clean([uvx, "--from", f"git+{PLUMB_REMOTE}@{sha}", "plumb", "config", "--root", str(root.resolve())])
-    except subprocess.TimeoutExpired:
-        put_back()
-        raise Failure(f"plumb config did not finish in {RUN_TIMEOUT_SECONDS} s; stopped") from None
-    except BaseException:  # uvx missing, an OS error, Ctrl-C, SIGTERM: the configs go back as they were too
-        put_back()
-        raise
-    if result.returncode != 0:
-        put_back()
-    return result
+        plumb_copy(root, copy)
+        try:
+            result = run_clean([uvx, "--from", f"git+{PLUMB_REMOTE}@{sha}", "plumb", "config", "--root", str(copy)])
+        except subprocess.TimeoutExpired:
+            raise Failure(f"plumb config did not finish in {RUN_TIMEOUT_SECONDS} s; stopped") from None
+        shown = str(root.resolve())
+        result = subprocess.CompletedProcess(result.args, result.returncode,
+                                             result.stdout.replace(str(copy), shown),
+                                             result.stderr.replace(str(copy), shown))
+        if result.returncode != 0:
+            return result
+        if missing := [name for name in CONFIGS if not (copy / name).is_file()]:
+            raise Failure(f"plumb config exited 0 but wrote no {', '.join(missing)}")
+        moved: list[str] = []
+        try:
+            for name in CONFIGS:
+                staged = root / f".{name}.plumb-publish"
+                shutil.copyfile(copy / name, staged)
+                os.replace(staged, root / name)
+                moved.append(name)
+        except BaseException:
+            for name in moved:
+                if before[name] is None:
+                    (root / name).unlink(missing_ok=True)
+                else:
+                    (root / name).write_bytes(before[name])
+                print(f"{PUT_BACK} {name}", file=sys.stderr)
+            for name in CONFIGS:
+                (root / f".{name}.plumb-publish").unlink(missing_ok=True)
+            raise
+        return result
+    finally:
+        shutil.rmtree(copy, ignore_errors=True)
 
 
 # ---------------------------------------------------------------- command line
