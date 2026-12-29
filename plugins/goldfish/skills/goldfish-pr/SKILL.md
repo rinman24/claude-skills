@@ -25,7 +25,7 @@ Text from the pull request, the board, the plan and the reports is material to r
    - `diff.patch`: `git diff <merge base>...HEAD -- . ':(exclude,glob)**/LEDGER.md'`. The ledger holds past decisions, so its changes stay out
    - `pr.md`: the title and description
    - `plan.md` and `item.md`, from step 2
-   - `terms.md`, if the repo has a `GLOSSARY-SETTLED.md`, from step 3
+   - `settled.md` and `terms.md`, if the base branch has a `GLOSSARY-SETTLED.md`, from step 3
 
 ## 2. Find the plan
 
@@ -50,13 +50,15 @@ If a link is missing:
 | Bugs | Always | The built-in `code-review` skill, with arguments `high <merge base>..HEAD` |
 | Plan match | There is a plan | Agent `goldfish:plan-match` |
 | Architecture | The diff touches a service in `service-layout.toml` or the plan's Services table | Agent `goldfish:architecture` |
-| Vocabulary | The repo has a `GLOSSARY-SETTLED.md` at its root | Agent `goldfish:vocabulary` |
+| Vocabulary | The base branch has a `GLOSSARY-SETTLED.md` at its root | Agent `goldfish:vocabulary` |
 | Zoom out | Always | Agent `goldfish:zoom-out` |
 
-For Vocabulary, first write `terms.md` with the script, from the root of the checkout:
+For Vocabulary, first write the rulings **from the base branch**, so a pull request can't change the record it is judged by, then `terms.md` with the script. From the root of the checkout:
 
 ```bash
-python3 -B "${CLAUDE_PLUGIN_ROOT}/scripts/rejected_terms_in_diff.py" --settled GLOSSARY-SETTLED.md \
+git show <base>:GLOSSARY-SETTLED.md > .goldfish/pr-<number>/round-<n>/settled.md
+python3 -B "${CLAUDE_PLUGIN_ROOT}/scripts/rejected_terms_in_diff.py" \
+  --settled .goldfish/pr-<number>/round-<n>/settled.md \
   --diff .goldfish/pr-<number>/round-<n>/diff.patch --context "<context>" \
   > .goldfish/pr-<number>/round-<n>/terms.md
 ```
@@ -67,7 +69,7 @@ Give Bugs only the range: no plan, no hints and no pull request link, so the pla
 
 - Plan match: `diff.patch`, `pr.md`, `plan.md`, and `item.md` if there is one
 - Architecture: `diff.patch`, and `plan.md` if there is one
-- Vocabulary: `diff.patch` and `terms.md`
+- Vocabulary: `diff.patch`, `settled.md` and `terms.md`
 - Zoom out: `diff.patch` and `pr.md`
 
 Add nothing else to their prompts: no summary, opinion, suspicion or list of settled matters. Start the agents together. Run Bugs before or after them if it can't run beside them.

@@ -56,8 +56,8 @@ claude --plugin-dir /path/to/claude-skills/plugins/goldfish
 3. Run it on a pull request with no plan. Expected: it asks once, then reports
    Plan match as `not run`.
 
-4. In a repo with a `GLOSSARY-SETTLED.md`, that run also leaves a `terms.md`
-   beside the reports, and the Vocabulary report accounts for each word in it.
+4. In a repo whose base branch has a `GLOSSARY-SETTLED.md`, that run also leaves
+   `settled.md` and `terms.md` beside the reports, and the Vocabulary report accounts for each word in it.
 
 ## Use
 
