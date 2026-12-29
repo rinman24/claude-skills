@@ -111,7 +111,7 @@ Stop here with `--report-only`. Otherwise:
 
 1. If **Your call** has anything in it, ask the user and wait. Ask in the same message for approval of the ledger lines you propose for **Later**. Write a ledger line only once it is approved.
 2. Fix everything in **Fix now**. Follow the repo's rules for tests, checks and commits. Record the commit you started from.
-3. Start the next round in `round-<n>/` with **new** goldfish. Never continue an old one. `diff.patch` holds only the changes since the previous round, and Bugs gets that same range. Run Bugs, plus each goldfish whose findings you fixed. Rewrite `pr.md` if the description changed.
+3. Start the next round in `round-<n>/` with **new** goldfish. Never continue an old one. `diff.patch` holds only the changes since the previous round, with the same `-- . ':(exclude,glob)**/LEDGER.md'` as round 1, so the ledger lines approved in step 1 stay out. Bugs gets that same range. Run Bugs, plus each goldfish whose findings you fixed. Rewrite `pr.md` if the description changed.
 
 **Stop when a round leaves nothing in Fix now or Your call** and every goldfish it needed has run. A goldfish that is `not run` for lack of a plan the user confirmed doesn't exist doesn't block the stop, but name it in the result.
 
