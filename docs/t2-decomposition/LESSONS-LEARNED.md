@@ -832,3 +832,13 @@ design-to-board (`docs/design-to-board/LESSONS-LEARNED.md`) still apply.
 - **A cloud session can build an item, but not run a check that needs the App
   token.** The keychain and `wren.sh` are only on Rich's Mac. Put that check in
   his queue as one command.
+
+## 2026-12-28 · T2-pub-3 (review 5)
+
+- **A lesson written down does not stop the slip; a step order does.** Review
+  4's lesson ("read the SHA from the commit's output") was repeated here: a
+  review range typed in the same message as the commit. Commit in one message;
+  start the review in the next, from the SHA it printed.
+- **Keeping a file is not the same as keeping it safe.** Nit 5's rule keeps
+  each backup as the only copy of an edit, but the backup is in `$TMPDIR`,
+  which the OS cleans. When a rule says "keep", ask where, and for how long.
