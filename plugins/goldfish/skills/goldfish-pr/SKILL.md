@@ -61,7 +61,7 @@ python3 -B "${CLAUDE_PLUGIN_ROOT}/scripts/rejected_terms_in_diff.py" --settled G
   > .goldfish/pr-<number>/round-<n>/terms.md
 ```
 
-You choose the contexts, and repeat `--context` for each. If the repo has a `GLOSSARY-MAP.md`, take every context whose code or documents the diff changes. If it doesn't, take the one in the `Context` column. The script exits 1 when it finds places to look at, which is not a failure. When it exits 2, fix the input it names. If you can't, Vocabulary is `not run`. A listed context that no row carries has nothing to compare: leave it out. If that leaves none, Vocabulary is not needed. Don't sort or trim what the script found: judging it is the goldfish's job.
+You choose the contexts, and repeat `--context` for each. If the repo has a `GLOSSARY-MAP.md`, take every context whose code or documents the diff changes. If it doesn't, take the one in the `Context` column. The script exits 1 when it finds places to look at, which is not a failure. Exit 0 or 1 counts only if the last line of `terms.md` is `<n> place(s) in <m> added lines`; without that line the script didn't finish, and Vocabulary is `not run`. When it exits 2, fix the input it names. If you can't, or it exits with any other code, Vocabulary is `not run`. A listed context that no row carries has nothing to compare: leave it out. If that leaves none, Vocabulary is not needed. Don't sort or trim what the script found: judging it is the goldfish's job.
 
 Give Bugs only the range: no plan, no hints and no pull request link, so the plan can't excuse a mistake. Give the others only the repo root and the paths they need:
 

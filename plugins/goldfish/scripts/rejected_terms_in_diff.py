@@ -16,7 +16,9 @@ lines is not found.
     python3 -B rejected_terms_in_diff.py --diff diff.patch --settled GLOSSARY-SETTLED.md \
         --context "Service decomposition" [--context Wayfinder ...]
 
-Exit 0: no hits. Exit 1: hits. Exit 2: bad input (a missing file, a file that isn't a diff, a context no row carries).
+Exit 0: no hits. Exit 1: hits. Exit 2: bad input (a missing file, a file that isn't a diff, a context no row carries),
+or the script couldn't run (the shared script won't load, or an unexpected error), so a crash is never read as hits.
+Exit 0 and exit 1 always end the report with the line `<n> place(s) in <m> added lines`.
 """
 
 from __future__ import annotations
@@ -24,11 +26,16 @@ from __future__ import annotations
 import argparse
 import re
 import sys
+import traceback
 from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
-from settled_terms_check import EXIT_BAD_INPUT, EXIT_FAIL, EXIT_PASS, BadInput, Row, Text, find_hits, normalize, read_rows
+try:
+    from settled_terms_check import EXIT_BAD_INPUT, EXIT_FAIL, EXIT_PASS, BadInput, Row, Text, find_hits, normalize, read_rows
+except Exception as error:  # Python's own exit code for this is 1, which means hits: never let a broken checkout say that.
+    print(f"Can't load settled_terms_check.py (a symlink to wayfinder's script) beside this script: {error!r}", file=sys.stderr)
+    sys.exit(2)
 
 HUNK = re.compile(r"@@ -\d+(?:,(\d+))? \+(\d+)(?:,(\d+))? @@")
 WORD_BREAK = re.compile(r"(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])|(?<=[A-Za-z]{3})(?=\d)")
@@ -161,7 +168,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--settled", required=True, type=Path, help="path to GLOSSARY-SETTLED.md")
     parser.add_argument("--context", required=True, action="append", help="a context in that file (repeatable)")
     args = parser.parse_args(argv)
-    lines, code = run(args.diff, args.settled, list(dict.fromkeys(args.context)))
+    try:
+        lines, code = run(args.diff, args.settled, list(dict.fromkeys(args.context)))
+    except Exception:  # an exit code of 1 would read as hits
+        traceback.print_exc()
+        return EXIT_BAD_INPUT
     print("\n".join(lines), file=sys.stdout if code != EXIT_BAD_INPUT else sys.stderr)
     return code
 
