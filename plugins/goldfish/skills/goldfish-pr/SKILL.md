@@ -82,7 +82,7 @@ Check each finding in the code first. Drop one that is factually wrong, and say 
 
 | Group | Test |
 | --- | --- |
-| **Settled** | A ledger entry, ADR, closed ticket or glossary ruling already decided this exact point. Cite it. If you can't cite it, it isn't settled. |
+| **Settled** | A ledger entry, ADR, closed ticket or glossary ruling already decided this exact point. Cite it. If you can't cite it, it isn't settled. A ruling that the finding enforces doesn't settle it: Settled is for a finding that argues against a past decision. |
 | **Your call** | Fixing it would change the plan or a past decision, two goldfish disagree, the Architecture goldfish marked it `design`, or the Vocabulary goldfish marked it `new term`. |
 | **Fix now** | It passes the admission rule. |
 | **Later** | It is real, but fails the admission rule. Say which part it fails. |
@@ -101,7 +101,7 @@ Search for past decisions by the names in the finding: `LEDGER.md` files, `docs/
 
 **A `new term` finding goes to the user, then to Eric.** Don't rule on it, and don't call `board-eric` yourself. Put it in **Your call** with the concept and where it appears, and offer two ways on: settle it now with the `domain-modeling` skill, which takes the wording to Eric and writes nothing without the user's yes, or leave it for later. With no new terms, Eric isn't needed.
 
-**A `rejected` or `wrong word` finding is never settled by custom.** Older code that still uses the word doesn't excuse it in an added line. Renaming old lines the diff doesn't touch is **Later**.
+**A `rejected` or `wrong word` finding is never Settled.** The ruling it quotes is the reason to fix it, not a past decision against it, so it goes to Fix now or Later. Nor is it settled by custom: older code that still uses the word doesn't excuse it in an added line. Renaming old lines the diff doesn't touch is **Later**.
 
 Show the user one table before you change anything: the finding, which goldfish raised it, its group and the reason. Above it, say which goldfish ran, which weren't needed, and which are `not run`.
 
