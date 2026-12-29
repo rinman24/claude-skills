@@ -782,3 +782,19 @@ design-to-board (`docs/design-to-board/LESSONS-LEARNED.md`) still apply.
 - **A docs-text test is cheap to get wrong on case.** Two failures came from
   "both" vs "Both" in my own assertions, not from the code. Copy the asserted
   phrase from the source text.
+
+## T2-plumb-rq-r8 (2026-12-29)
+
+- **Check the remote head before each push: the PR can merge under you.** Rich
+  merged plumb #7 mid-session and deleted its branch; the pre-push tree check
+  stopped the loop with nothing pushed. Then a new PR from main.
+- **The branches API 404s on a deleted branch, not on the slash.** Read the head
+  with `git/ref/heads/<branch>`, and treat a 404 as "the branch is gone".
+- **A probe control can disprove an earlier "no change".** Review 7's F6 was
+  ruled false from one file-name probe; a folder-name control (`v1.2/`) in this
+  round showed half of it was true. Probe every case a finding names.
+- **Hand the build to a subagent with a full spec when your context is near the
+  budget, then re-run the probes yourself.** Its report is a claim; the probes
+  on its head are the check.
+- **`rm -rf $VAR/...` is refused by the safety check.** Use `mktemp -d` for each
+  export, or `"${X:?}"`.
