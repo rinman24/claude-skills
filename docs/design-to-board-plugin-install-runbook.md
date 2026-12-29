@@ -172,6 +172,35 @@ To reset the scratch board for another run, delete the Origin-bearing issues
 
 ---
 
+## Blind-spot list at map close
+
+The required check's verdict depends only on the target's package and the files
+its owner reviews. When a map is delivered, list what that leaves out (T2-D37 (2)):
+
+```bash
+uv run --no-project --python '>=3.11' python -B <plugin>/scripts/blind_spots.py \
+  --repo <owner>/<name> --package <package path from the repo root> --prs <merged PR numbers>
+```
+
+It prints one table row (file, PR, reason, empty verdict) for each of these:
+
+- a file changed outside the package, both sides of a rename included;
+- an added line with `noqa`, `#!` or `importlib` (any case), in any file. The
+  patterns are `PATTERNS` in `scripts/blind_spot_engine.py`;
+- a file whose added lines GitHub doesn't give in full: a binary file, a diff
+  too large.
+
+Fill each verdict by hand (DB-D23): squadra defect, check defect or none.
+
+It reads `GH_TOKEN` only, never `GITHUB_TOKEN` or `gh`'s login. For a
+`quiet-development` repo, run it with the App's token
+([CREDENTIAL-RULE.md](CREDENTIAL-RULE.md), section 2). Exit 0: the list was
+printed, entries or not. Exit 2: usage, or a refusal with no list: no token, a PR
+it can't read, a PR not merged, a file list GitHub cut short (its limit is 3000),
+or a repo that has moved.
+
+---
+
 ## Definition of done
 
 - `claude plugin list` shows `design-to-board@claude-skills` enabled.

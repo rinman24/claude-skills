@@ -805,3 +805,30 @@ design-to-board (`docs/design-to-board/LESSONS-LEARNED.md`) still apply.
 - **Read the SHA from the commit's output before you start a review range.**
   A range typed before the commit existed sent one review to the wrong
   commits; it was stopped and run again.
+
+## T2-plumb-rq-r7b (2026-12-28)
+
+- **argparse's `help=` on a subparser does not show in `<sub> --help`.** It shows
+  only in the parent's command list. Set `description=` too, and test the
+  subcommand's own `--help`.
+- **Thread a value object, not copies of its fields.** `ImportsReport` copied
+  `Refusals`' fields; a third refusal would have needed four edits. Holding the
+  `Refusals` value gave the new field one owner, and Juval's grep stayed clean.
+- **Ask the board while you build the parts that do not need the answer.** Eric
+  ran in the background while F9 was built; no time lost on the noun.
+- **A docs-text test is cheap to get wrong on case.** Two failures came from
+  "both" vs "Both" in my own assertions, not from the code. Copy the asserted
+  phrase from the source text.
+
+## 2026-12-28 · T2-bsl
+
+- **GitHub's PR file list leaves `patch` out for three different reasons.** An
+  empty file, a binary file and a diff too large look alike (binary shows 0
+  changes too). Compare the added lines you read with `additions`, and treat a
+  missing `patch` as unread unless the blob is the empty one.
+- **`urllib` sends the `Authorization` header on to a redirect's target.** A
+  renamed repo answers 301. Refuse redirects when the token must stay with the
+  repo that was named.
+- **A cloud session can build an item, but not run a check that needs the App
+  token.** The keychain and `wren.sh` are only on Rich's Mac. Put that check in
+  his queue as one command.
