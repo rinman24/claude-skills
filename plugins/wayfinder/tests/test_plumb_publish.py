@@ -769,3 +769,22 @@ def test_pin_with_no_git_is_a_named_failure(tmp_path: Path, remote: dict, monkey
     monkeypatch.chdir(tmp_path)
     assert pp.main(["pin", "--remote", remote["url"]]) == pp.EXIT_FAIL
     assert capsys.readouterr().err == "failure: git not found on PATH\n"
+
+
+def test_the_skills_fallback_cut_gives_back_the_old_layout(tmp_path: Path) -> None:
+    """Review 5, nit 3 (Juval's option B): the SKILL's fallback deletes from the `[services.<name>]` header of the
+    first `entry written:` line to the end of the file. Pins the fact it rests on: write-entries' change is a suffix
+    that starts with that header (a non-Client with two Contracts, then a Client; old layout with no final newline)."""
+    root, document = target(tmp_path)
+    assert not LAYOUT.endswith("\n")
+    names, _ = pp.write_entries(root, document, ANSWERS)
+    assert names == ["Billing", "Shell"]
+    text = (root / "service-layout.toml").read_text(encoding="utf-8")
+    assert text.startswith(LAYOUT)
+    header = f"[services.{names[0]}]"
+    assert text[len(LAYOUT):].lstrip().splitlines()[0] == header
+    cut = text[:text.index(header, len(LAYOUT))]
+    assert cut[len(LAYOUT):].strip() == ""
+    assert pp.tomllib.loads(cut) == pp.tomllib.loads(LAYOUT)
+    skill = (SCRIPT.parent.parent / "skills" / "wayfinder" / "SKILL.md").read_text(encoding="utf-8")
+    assert "delete from the `[services.<name>]` header of the first `entry written:` line to the end of the file" in skill
