@@ -829,3 +829,103 @@ def test_a_root_that_is_itself_a_worktree_is_searched(tmp_path: Path, remote: di
     """Juval's fourth assertion: the root's own `.git` file prunes nothing."""
     put(tmp_path, ".git", "gitdir: /elsewhere/.git/worktrees/root\n")
     test_unreached_files_are_warnings_and_never_supply_the_ref(tmp_path, remote, capsys)
+
+
+# ---------------------------------------------------------------- clean up (review 5, nit 5)
+
+
+def clean_up(outputs: list[str], draft: Path, answers: Path, put_back_ok: bool | None) -> list[Path]:
+    """The SKILL's clean up rule, applied mechanically (Juval, conservative). put_back_ok: None when no put back ran
+    (a clean exit 0, or a stop before any `backup:` line), True when it read every backup, False when it didn't.
+    Returns the paths kept, to be named to the user."""
+    backups = backup_paths(outputs)
+    if put_back_ok is False:
+        return [path for path in (draft, answers, *backups) if path.exists()]
+    draft.unlink(missing_ok=True)
+    answers.unlink(missing_ok=True)
+    if put_back_ok:
+        for path in backups:
+            path.unlink(missing_ok=True)
+        return []
+    return backups
+
+
+def publish_step_5(tmp_path: Path, plumb_exit: int) -> tuple[Path, Path, Path, list[str]]:
+    """write-entries then config with a fake uvx that writes both configs and exits plumb_exit; one config holds a
+    hand edit that isn't committed. Returns the root, draft, answers file and both outputs."""
+    root, document = target(tmp_path)
+    (root / "importlinter.composition.toml").write_text("old, with a hand edit\n", encoding="utf-8")
+    draft, answers = tmp_path / "draft.md", tmp_path / "answers.json"
+    draft.write_text("# draft\n", encoding="utf-8")
+    answers.write_text(json.dumps(ANSWERS), encoding="utf-8")
+    written = script(root, "write-entries", "--root", ".", "--document", "design.md", "--answers", str(answers))
+    assert written.returncode == 0, written.stderr
+    fake = tmp_path / "bin"
+    fake.mkdir()
+    (fake / "uvx").write_text("#!/bin/sh\nfor arg; do root=$arg; done\nprintf 'new\\n' > \"$root/importlinter."
+                              "composition.toml\"\nprintf 'new\\n' > \"$root/importlinter.edges.toml\"\n"
+                              f"exit {plumb_exit}\n", encoding="utf-8")
+    (fake / "uvx").chmod(0o755)
+    ran = script(root, "config", "--sha", "a" * 40, "--root", ".",
+                 env={**os.environ, "PATH": f"{fake}{os.pathsep}{os.environ['PATH']}"})
+    assert ran.returncode == (0 if plumb_exit == 0 else pp.EXIT_FAIL), ran.stderr
+    return root, draft, answers, [written.stdout, ran.stdout]
+
+
+def backup_paths(outputs: list[str]) -> list[Path]:
+    return [Path(line.split(" ", 2)[2]) for output in outputs for line in output.splitlines()
+            if line.startswith("backup: ") and not line.endswith(" absent")]
+
+
+def test_clean_up_after_a_clean_exit_0_keeps_every_backup(tmp_path: Path) -> None:
+    """Case 1, the ruling's case: the hand edit is only in its backup, which is kept and named."""
+    root, draft, answers, outputs = publish_step_5(tmp_path, 0)
+    backups = backup_paths(outputs)
+    assert clean_up(outputs, draft, answers, None) == backups and len(backups) == 2
+    assert not draft.exists() and not answers.exists()
+    assert all(path.exists() for path in backups)
+    kept = next(path for path in backups if path.name.startswith("importlinter.composition.toml."))
+    assert kept.read_text() == "old, with a hand edit\n"
+    assert (root / "importlinter.composition.toml").read_text() == "new\n"  # the open overwrite (review 5, nit 5)
+    assert next(p for p in backups if p.name.startswith("service-layout.toml.")).read_text() == LAYOUT
+
+
+def test_clean_up_after_a_failed_put_back_deletes_nothing(tmp_path: Path) -> None:
+    """Case 2: a config backup can't be read; nothing is deleted and every remaining path is named."""
+    root, draft, answers, outputs = publish_step_5(tmp_path, 1)
+    backups = backup_paths(outputs)
+    lost = next(path for path in backups if path.name.startswith("importlinter.composition.toml."))
+    lost.unlink()
+    with pytest.raises(FileNotFoundError):
+        put_back(root, *outputs)
+    remaining = [path for path in (draft, answers, *backups) if path != lost]
+    assert clean_up(outputs, draft, answers, False) == remaining
+    assert all(path.exists() for path in remaining)
+
+
+def test_clean_up_after_a_put_back_that_read_every_backup_deletes_all(tmp_path: Path) -> None:
+    """Case 3."""
+    root, draft, answers, outputs = publish_step_5(tmp_path, 1)
+    put_back(root, *outputs)
+    assert (root / "importlinter.composition.toml").read_text() == "old, with a hand edit\n"
+    assert clean_up(outputs, draft, answers, True) == []
+    assert not any(path.exists() for path in (draft, answers, *backup_paths(outputs)))
+
+
+def test_clean_up_when_step_1_stops_publish(tmp_path: Path) -> None:
+    """Case 4: write-entries --dry-run exits 1 before any `backup:` line."""
+    root, _ = target(tmp_path)
+    draft, answers = tmp_path / "draft.md", tmp_path / "answers.json"
+    draft.write_text("# draft\n", encoding="utf-8")
+    answers.write_text("{}", encoding="utf-8")
+    checked = script(root, "write-entries", "--root", ".", "--document", "design.md", "--answers", str(answers),
+                     "--dry-run")
+    assert checked.returncode != 0 and "backup:" not in checked.stdout
+    assert clean_up([checked.stdout], draft, answers, None) == []
+    assert not draft.exists() and not answers.exists()
+
+
+def test_the_skill_states_the_clean_up_rule() -> None:
+    skill = (SCRIPT.parent.parent / "skills" / "wayfinder" / "SKILL.md").read_text(encoding="utf-8")
+    assert "**Clean up**: when Publish stops or finishes after step 1 wrote the draft" in skill
+    assert "keep every backup and name each path to the user" in skill
