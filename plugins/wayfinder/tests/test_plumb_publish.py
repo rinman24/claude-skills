@@ -573,6 +573,7 @@ def test_config_prints_a_backup_of_each_config_before_plumb_runs(tmp_path: Path,
         _, name, where = lines[0].split(" ", 2)
         assert name == "importlinter.composition.toml" and Path(where).read_text() == "old\n"
         assert tmp_path not in Path(where).parents
+        assert Path(where).parent == Path(pp.tempfile.gettempdir())  # SKILL's Backup: "in the OS temp directory"
         for name in pp.CONFIGS:
             (Path(argv[-1]) / name).write_text("new\n", encoding="utf-8")
         return subprocess.CompletedProcess(argv, 0, "", "")
@@ -929,5 +930,9 @@ def test_the_skill_states_the_clean_up_rule() -> None:
     skill = (SCRIPT.parent.parent / "skills" / "wayfinder" / "SKILL.md").read_text(encoding="utf-8")
     assert "**Clean up**: when Publish stops or finishes after step 1 wrote the draft" in skill
     assert "keep every backup and name each path to the user" in skill
-    assert ("Each backup is in the OS temp directory, which the OS clears; tell the user to copy any backup holding an "
-            "edit they want to keep before the session ends.") in skill
+    assert "saved in the OS temp directory (outside the repo; the OS clears it)" in skill
+    clean = skill[skill.index("   **Clean up**:"):].split("\n\n", 1)[0]
+    rule = ("When you name a backup's path to the user, tell them that the OS clears it. Tell them to copy it before the "
+            "session ends if it holds an edit they want to keep.")
+    assert clean.endswith(rule) and clean.count("When you name a backup's path") == 1
+    assert "Each backup is in the OS temp directory" not in skill
