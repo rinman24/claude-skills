@@ -738,3 +738,34 @@ def test_command_line_under_uv_from_a_path_with_a_quote(tmp_path: Path, remote: 
     assert result.stdout.splitlines()[1:] == ["entry written: Billing", "entry written: Shell"]
     assert run("new-services", "--root", ".", "--document", "design.md").stdout == ""
     assert run("new-services", "--root", "../x", "--document", "design.md").returncode == pp.EXIT_FAIL
+
+
+# ---------------------------------------------------------------- a missing tool (review 5, nit 2)
+
+
+def without(monkeypatch: pytest.MonkeyPatch, tool: str) -> None:
+    real = shutil.which
+    monkeypatch.setattr(pp.shutil, "which", lambda name, *a, **k: None if name == tool else real(name, *a, **k))
+
+
+def test_config_with_no_uvx_is_a_named_failure_before_any_backup(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+                                                                 capsys: pytest.CaptureFixture) -> None:
+    root = plumb_target(tmp_path)
+    without(monkeypatch, "uvx")
+    monkeypatch.setattr(pp, "run_clean", lambda *a, **k: pytest.fail("uvx must not be run"))
+    monkeypatch.chdir(root)
+    assert pp.main(["config", "--sha", "a" * 40, "--root", "."]) == pp.EXIT_FAIL
+    out, err = capsys.readouterr()
+    assert "backup:" not in out
+    assert err == "failure: uvx not found on PATH\n"
+    assert (root / "importlinter.composition.toml").read_text() == "old\n"
+    assert not (root / "importlinter.edges.toml").exists()
+
+
+def test_pin_with_no_git_is_a_named_failure(tmp_path: Path, remote: dict, monkeypatch: pytest.MonkeyPatch,
+                                            capsys: pytest.CaptureFixture) -> None:
+    workflow(tmp_path, gh_steps("v0.2.0"))
+    without(monkeypatch, "git")
+    monkeypatch.chdir(tmp_path)
+    assert pp.main(["pin", "--remote", remote["url"]]) == pp.EXIT_FAIL
+    assert capsys.readouterr().err == "failure: git not found on PATH\n"

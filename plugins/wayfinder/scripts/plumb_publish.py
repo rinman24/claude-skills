@@ -143,6 +143,13 @@ def clean_env(home: str) -> dict[str, str]:
     return env
 
 
+def tool(name: str) -> str:
+    """The tool's path on PATH. A missing tool is a named failure, not bad input: it is not input (review 5, nit 2)."""
+    if (path := shutil.which(name)) is None:
+        raise Failure(f"{name} not found on PATH")
+    return path
+
+
 def run_clean(argv: list[str], timeout: float) -> subprocess.CompletedProcess[str]:
     """Run argv (no shell) from a new empty directory in the explicit environment; delete the directory after. On a
     timeout (seconds) or any exception (a signal included), stop the child before the exception goes on: a put back must not
@@ -343,7 +350,7 @@ def warn_unreached(repo: Path, names: list[str], refs: set[str]) -> None:
 
 def resolve_tag(tag: str, remote: str) -> str:
     """The commit the tag names at plumb's remote: exact refs/tags/<tag> lines only, peeled if annotated."""
-    git = shutil.which("git") or "git"
+    git = tool("git")
     exact, peeled = f"refs/tags/{tag}", f"refs/tags/{tag}^{{}}"
     try:
         result = run_clean([git, "ls-remote", remote, exact, peeled], timeout=LS_REMOTE_TIMEOUT_SECONDS)
@@ -633,8 +640,8 @@ def config(root: Path, sha: str) -> subprocess.CompletedProcess[str]:
     left running by a kill writes where nobody reads. Only on exit 0 are the two configs moved in, one `os.replace`
     each. Before that, a backup of both configs; if the second move fails, the first is put back in process."""
     sha = check_sha(sha)
+    uvx = tool("uvx")
     before = {name: backup(root, name)[0] for name in CONFIGS}
-    uvx = shutil.which("uvx") or "uvx"
     copy = Path(tempfile.mkdtemp(prefix="plumb-root-")).resolve()
     try:
         plumb_copy(root, copy)
