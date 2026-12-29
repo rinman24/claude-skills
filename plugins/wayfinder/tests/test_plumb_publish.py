@@ -929,3 +929,5 @@ def test_the_skill_states_the_clean_up_rule() -> None:
     skill = (SCRIPT.parent.parent / "skills" / "wayfinder" / "SKILL.md").read_text(encoding="utf-8")
     assert "**Clean up**: when Publish stops or finishes after step 1 wrote the draft" in skill
     assert "keep every backup and name each path to the user" in skill
+    assert ("Each backup is in the OS temp directory, which the OS clears; tell the user to copy any backup holding an "
+            "edit they want to keep before the session ends.") in skill
