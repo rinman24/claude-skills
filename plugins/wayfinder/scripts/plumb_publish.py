@@ -317,9 +317,14 @@ def ci_files(repo: Path) -> list[Path]:
 
 def unreached_files(repo: Path, reached: list[Path]) -> list[str]:
     """YAML files that name plumb but that no CI entry point reaches, so pin can't tell whether CI runs them. A file
-    that can't be read is listed too: whether it names plumb is unknown."""
-    repo, found = repo.resolve(), []
-    for path in sorted(repo.rglob("*")):
+    that can't be read is listed too: whether it names plumb is unknown. A directory below the root with its own
+    `.git` (a file for a worktree or submodule, a directory for a clone) is another checkout, not the target: the walk
+    does not go into it (review 5, nit 7)."""
+    repo, found, paths = repo.resolve(), [], []
+    for top, dirs, files in os.walk(repo):
+        dirs[:] = [d for d in dirs if d not in NOT_SEARCHED and not os.path.lexists(os.path.join(top, d, ".git"))]
+        paths.extend(Path(top, name) for name in files)
+    for path in sorted(paths):
         rel = path.relative_to(repo)
         if path.suffix not in YAML_SUFFIXES or any(part in NOT_SEARCHED for part in rel.parts) or not path.is_file():
             continue

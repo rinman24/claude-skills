@@ -788,3 +788,44 @@ def test_the_skills_fallback_cut_gives_back_the_old_layout(tmp_path: Path) -> No
     assert pp.tomllib.loads(cut) == pp.tomllib.loads(LAYOUT)
     skill = (SCRIPT.parent.parent / "skills" / "wayfinder" / "SKILL.md").read_text(encoding="utf-8")
     assert "delete from the `[services.<name>]` header of the first `entry written:` line to the end of the file" in skill
+
+
+# ---------------------------------------------------------------- nested checkouts (review 5, nit 7)
+
+
+def test_a_worktree_below_the_root_is_not_searched(tmp_path: Path, remote: dict,
+                                                   capsys: pytest.CaptureFixture) -> None:
+    """Juval's fixture 1: a worktree's `.git` is a file; its YAML is another checkout's, not the target's."""
+    workflow(tmp_path, gh_steps("v0.1.0"))
+    put(tmp_path, ".claude/worktrees/x/.git", "gitdir: /elsewhere/.git/worktrees/x\n")
+    put(tmp_path, ".claude/worktrees/x/.github/workflows/ci.yml", gh_steps("v0.2.0"))
+    assert pp.pin(tmp_path, remote["url"], None, None)[0] == "v0.1.0"
+    assert capsys.readouterr().err == ""
+    workflow(tmp_path, "jobs: {}\n")
+    with pytest.raises(pp.NotApplicable):
+        pp.pin(tmp_path, remote["url"], None, None)
+
+
+def test_a_nested_clone_is_not_searched(tmp_path: Path, remote: dict, capsys: pytest.CaptureFixture) -> None:
+    """Juval's fixture 2: a nested clone's `.git` is a directory."""
+    workflow(tmp_path, gh_steps("v0.1.0"))
+    (tmp_path / "other" / ".git").mkdir(parents=True)
+    put(tmp_path, "other/.github/workflows/ci.yml", gh_steps("v0.2.0"))
+    assert pp.pin(tmp_path, remote["url"], None, None)[0] == "v0.1.0"
+    assert capsys.readouterr().err == ""
+
+
+def test_a_folder_with_no_git_of_its_own_is_still_searched(tmp_path: Path, remote: dict,
+                                                           capsys: pytest.CaptureFixture) -> None:
+    """Juval's fixture 3: the rule is structural, not a name filter."""
+    workflow(tmp_path, gh_steps("v0.1.0"))
+    put(tmp_path, "vendor/thing/.github/workflows/ci.yml", gh_steps("v0.2.0"))
+    assert pp.pin(tmp_path, remote["url"], None, None)[0] == "v0.1.0"
+    assert capsys.readouterr().err.startswith("warning: vendor/thing/.github/workflows/ci.yml (no CI entry point")
+
+
+def test_a_root_that_is_itself_a_worktree_is_searched(tmp_path: Path, remote: dict,
+                                                      capsys: pytest.CaptureFixture) -> None:
+    """Juval's fourth assertion: the root's own `.git` file prunes nothing."""
+    put(tmp_path, ".git", "gitdir: /elsewhere/.git/worktrees/root\n")
+    test_unreached_files_are_warnings_and_never_supply_the_ref(tmp_path, remote, capsys)
