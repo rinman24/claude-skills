@@ -136,7 +136,7 @@ The config check's finding: the committed generated config no longer matches the
 What a check reports about the code: a forbidden import, a stale config, or a match, surplus or shortfall.
 
 **Refusal**:
-A check's exit 2: it names input it cannot evaluate (a malformed service layout, an unread file, an unplaced module, an unlisted module, an ambiguous module). Never a finding and never a pass.
+A check's exit 2: it names input it cannot evaluate (a malformed service layout, an unread file, an unplaced module, an unlisted module, an ambiguous module; for the import-direction check, a lint-imports run that prints no contracts summary). Never a finding and never a pass.
 _Avoid_: failure to evaluate, malformed input, error
 
 ### Conformance once per delivered map

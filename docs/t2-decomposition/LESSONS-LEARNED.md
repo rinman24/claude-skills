@@ -819,3 +819,9 @@ design-to-board (`docs/design-to-board/LESSONS-LEARNED.md`) still apply.
   proposed fix against the earlier rulings' probes (f1e) before building.
 - **Read a board answer's facts against your probes.** Eric's test row for f1e was
   wrong (it is not refused); the term still held. Note it in the session file.
+- **Check decision IDs again just before you commit, not only at the start.** An
+  open PR (#96) took T2-D55 to T2-D57 while this session used the same IDs; the
+  IDs were already in plumb's pushed commit bodies. Re-check open PRs before each
+  new ID, and keep IDs out of commit bodies in another repo until the ledger merges.
+- **`git grep -E` does not take `\b`.** It matched nothing and looked like "no
+  hits". Use `grep -E` or Python for word boundaries.
