@@ -811,3 +811,11 @@ design-to-board (`docs/design-to-board/LESSONS-LEARNED.md`) still apply.
   on its head are the check.
 - **`rm -rf $VAR/...` is refused by the safety check.** Use `mktemp -d` for each
   export, or `"${X:?}"`.
+- **Review the whole release, not only the last PR.** A combined `v0.4.0..head`
+  review (a local clone with `git merge --squash`, `/code-review high <path>`)
+  found a silent pass (C3) that eight per-round reviews missed.
+- **A review's proposed fix can undo an earlier ruling.** C3's fix would have put
+  the identifier test into the verdict and refused `price-rules.py`. Check each
+  proposed fix against the earlier rulings' probes (f1e) before building.
+- **Read a board answer's facts against your probes.** Eric's test row for f1e was
+  wrong (it is not refused); the term still held. Note it in the session file.

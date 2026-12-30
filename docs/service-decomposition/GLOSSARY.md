@@ -121,6 +121,10 @@ _Avoid_: unplaced package, undeclared package
 A module in the import graph, under the target's package, for which plumb's listing of that package has no file. The import rules read it and plumb's own rules do not. The import-direction check and the conformance check refuse a tree that has one.
 _Avoid_: unread module, symlinked module, coverage
 
+**Ambiguous module**:
+A module name that two or more files in plumb's listing of the target's package give. The import graph has one module for the name, so the import rules read at most one of those files, and nothing says which. The import-direction check and the conformance check refuse a tree that has one.
+_Avoid_: shared module name, duplicate module, shadowed module
+
 **Config check**:
 The check that runs on every PR and fails when the committed generated config differs from what plumb generates now.
 _Avoid_: drift check, sync
@@ -132,7 +136,7 @@ The config check's finding: the committed generated config no longer matches the
 What a check reports about the code: a forbidden import, a stale config, or a match, surplus or shortfall.
 
 **Refusal**:
-A check's exit 2: it names input it cannot evaluate (a malformed service layout, an unread file, an unplaced module, an unlisted module). Never a finding and never a pass.
+A check's exit 2: it names input it cannot evaluate (a malformed service layout, an unread file, an unplaced module, an unlisted module, an ambiguous module). Never a finding and never a pass.
 _Avoid_: failure to evaluate, malformed input, error
 
 ### Conformance once per delivered map
