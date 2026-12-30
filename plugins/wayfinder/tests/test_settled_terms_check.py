@@ -137,6 +137,28 @@ def test_plural_of_rejected_form_ending_in_vowel_y_hits(make_settled: Callable[.
     assert 'rejected-form(→ Proxy): "Gateway" in "route through gateways"' in lines
 
 
+def test_plural_of_settled_term_ending_in_vowel_y_covers_its_form(make_settled: Callable[..., Path]) -> None:
+    path = make_settled(("Survey day", "", "Svc", "settled"), ("Session", "Day", "Svc", "settled"))
+
+    _, passing = run("Svc", path, ["schedule two survey days"])
+    lines, failing = run("Svc", path, ["schedule two days"])
+
+    assert passing == EXIT_PASS
+    assert failing == EXIT_FAIL
+    assert 'rejected-form(→ Session): "Day" in "schedule two days"' in lines
+
+
+def test_plural_of_rejected_form_ending_in_vowel_y_hits_in_an_engine_name(make_settled: Callable[..., Path]) -> None:
+    path = make_settled(("Token", "Key", "Svc", "settled"), ("Survey day", "", "Svc", "settled"))
+
+    lines, failing = run("Svc", path, [], engines=("ApiKeysEngine",))
+    _, passing = run("Svc", path, [], engines=("SurveyDaysEngine",))
+
+    assert failing == EXIT_FAIL
+    assert 'rejected-form(→ Token): "Key" in "ApiKeysEngine"' in lines
+    assert passing == EXIT_PASS
+
+
 def test_rejected_form_inside_a_longer_settled_term_is_that_term(make_settled: Callable[..., Path]) -> None:
     path = make_settled(
         ("Pulse milestone", "Gate, Milestone", "Wayfinder", "settled"),
