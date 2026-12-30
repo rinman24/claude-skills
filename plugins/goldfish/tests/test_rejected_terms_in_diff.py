@@ -95,6 +95,48 @@ def test_path_of_a_renamed_file_is_read() -> None:
     assert [(line.path, line.number) for line in added_lines(diff)] == [("slice.py", 0)]
 
 
+# As `git diff -C --find-copies-harder` writes them: no `---`, `+++` or hunk for an empty or a binary new file.
+EMPTY_NEW = "diff --git a/src/slice/__init__.py b/src/slice/__init__.py\nnew file mode 100644\nindex 0000000..e69de29\n"
+BINARY_NEW = (
+    "diff --git a/assets/vertical_slice.png b/assets/vertical_slice.png\nnew file mode 100644\nindex 0000000..f584f40\n"
+    "Binary files /dev/null and b/assets/vertical_slice.png differ\n"
+)
+COPY = "diff --git a/orig.py b/slice_copy.py\nsimilarity index 100%\ncopy from orig.py\ncopy to slice_copy.py\n"
+
+
+@pytest.mark.parametrize(
+    ("diff", "path"),
+    [(EMPTY_NEW, "src/slice/__init__.py"), (BINARY_NEW, "assets/vertical_slice.png"), (COPY, "slice_copy.py")],
+)
+def test_path_of_an_empty_binary_or_copied_file_is_read(diff: str, path: str) -> None:
+    assert [(line.path, line.number) for line in added_lines(diff)] == [(path, 0)]
+
+
+def test_each_section_gives_its_path_once_before_its_lines() -> None:
+    diff = (
+        EMPTY_NEW
+        + "diff --git a/new.py b/new.py\nnew file mode 100644\n--- /dev/null\n+++ b/new.py\n@@ -0,0 +1 @@\n+x\n"
+        + "diff --git a/x.py b/y.py\nsimilarity index 90%\nrename from x.py\nrename to y.py\n--- a/x.py\n+++ b/y.py\n"
+        "@@ -1 +1 @@\n-a\n+b\n"
+        + BINARY_NEW
+    )
+
+    assert [(line.path, line.number) for line in added_lines(diff)] == [
+        ("src/slice/__init__.py", 0),
+        ("new.py", 0),
+        ("new.py", 1),
+        ("y.py", 0),
+        ("y.py", 1),
+        ("assets/vertical_slice.png", 0),
+    ]
+
+
+def test_header_path_that_holds_a_space_and_b_slash_is_read_whole() -> None:
+    diff = "diff --git a/a b/b c.py b/a b/b c.py\nnew file mode 100644\nindex 0000000..e69de29\n"
+
+    assert [line.path for line in added_lines(diff)] == ["a b/b c.py"]
+
+
 @pytest.mark.parametrize("path", ["GLOSSARY.md", "docs/GLOSSARY-SETTLED.md", "docs/x/LEDGER.md", "uv.lock"])
 def test_glossary_ledger_and_lock_files_are_not_read(settled_path: Path, make_diff: Callable[..., Path], path: str) -> None:
     _, code = run(make_diff("slice", path=path), settled_path, ["Fleet"])

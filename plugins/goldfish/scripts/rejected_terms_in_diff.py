@@ -4,7 +4,7 @@ The comparison and the reading of `GLOSSARY-SETTLED.md` are wayfinder's (`settle
 form matches as it does at publish: whole words, last word singular or plural, and not inside a longer settled Term.
 This script adds the reading of a diff:
 
-- Only added lines are read, and the paths of added and renamed files.
+- Only added lines are read, and the paths of added, renamed and copied files, empty and binary ones included.
 - Each line is read twice: with `_` as a space, and with code names also split into words (`verticalSliceId`,
   `VerticalSlice2`). Each reading is compared with the forms read the same way, so `GitHub` is found in `github_client`
   and in `GitHubClient`. A form found either way is one hit.
@@ -56,7 +56,7 @@ SHOWN_CHARACTERS = 160
 
 @dataclass(frozen=True)
 class AddedLine:
-    """One added line. Line 0 is the path itself, of a file the diff adds or renames."""
+    """One added line. Line 0 is the path itself, of a file the diff adds, renames or copies."""
 
     path: str
     number: int
@@ -81,17 +81,39 @@ def _path(field: str) -> str:
     return field[2:] if field.startswith("b/") else field
 
 
+def _header_path(rest: str) -> str | None:
+    """The path in `diff --git a/<path> b/<path>` when both halves name the same path, as they do for a new file. The
+    halves are split in the middle, not at ` b/`, which a path can hold."""
+    middle = (len(rest) - 1) // 2
+    old, new = rest[:middle], rest[middle + 1 :]
+    return _path(new) if rest[middle : middle + 1] == " " and old.replace("a/", "b/", 1) == new else None
+
+
 def _skipped(path: str) -> bool:
     name = PurePosixPath(path).name
     return name in SKIPPED_NAMES or name.endswith(".lock")
 
 
 def added_lines(diff: str) -> Iterator[AddedLine]:
-    """Every added line of a unified diff, and the path of each added or renamed file. Lines inside a hunk are counted,
-    so an added line that looks like a header (`++ b/x`) stays a line."""
+    """Every added line of a unified diff, and the path of each added, renamed or copied file. Lines inside a hunk are
+    counted, so an added line that looks like a header (`++ b/x`) stays a line.
+
+    A file's path is decided once per file section (from one `diff --git` to the next): `rename to` or `copy to`, else
+    the `+++` line, else the `diff --git` header, which is all an empty or binary new file has. It is given before the
+    section's first hunk, or when the section ends."""
     path = ""
-    is_new = False
+    header: str | None = None
+    moved: str | None = None
+    path_due = False
     number = old_left = new_left = 0
+
+    def path_line() -> Iterator[AddedLine]:
+        nonlocal path_due
+        added = moved or path or header
+        if path_due and added and not _skipped(added):
+            yield AddedLine(path=added, number=0, written=added)
+        path_due = False
+
     for line in diff.split("\n"):
         if old_left > 0 or new_left > 0:
             if line.startswith("+"):
@@ -108,21 +130,22 @@ def added_lines(diff: str) -> Iterator[AddedLine]:
             continue
         hunk = HUNK.match(line)
         if hunk:
+            yield from path_line()
             old_left = int(hunk[1] or 1)
             number = int(hunk[2])
             new_left = int(hunk[3] or 1)
         elif line.startswith("diff --git "):
-            is_new = False
+            yield from path_line()
+            header = _header_path(line[len("diff --git ") :])
+            path, moved = "", None
         elif line.startswith("new file mode"):
-            is_new = True
-        elif line.startswith("rename to "):
-            path = _path(line[len("rename to ") :])
-            if not _skipped(path):
-                yield AddedLine(path=path, number=0, written=path)
+            path_due = True
+        elif line.startswith(("rename to ", "copy to ")):
+            moved = _path(line.split(" ", 2)[2])
+            path_due = True
         elif line.startswith("+++ "):
             path = _path(line[len("+++ ") :])
-            if is_new and not _skipped(path):
-                yield AddedLine(path=path, number=0, written=path)
+    yield from path_line()
 
 
 def find_places(context: str, rows: list[Row], lines: list[AddedLine]) -> list[Place]:
