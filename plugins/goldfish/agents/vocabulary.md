@@ -30,7 +30,7 @@ You start fresh. You know only what is in the files you were given and the repo 
 2. **A synonym.** A word nobody listed, used for an idea the glossary defines. The script can't know it.
 3. **A false cognate.** A settled term used for something else. Either the author misused the word, or the change has a second concept that needs its own name, or a ruling that the two are distinct.
 4. **A new domain term.** A name for a business concept that this change introduces in a place other people will read or depend on (a public type, an operation, a config key, a file name, text shown to a user) and that the glossary doesn't define. Technical words, private names and plain uses of English aren't domain terms. Expect none in most changes.
-5. **A broken record.** If the diff touches `GLOSSARY-SETTLED.md`, rows may only be added, and an old row may change only its Status. Report any other edit, or a deleted row.
+5. **A broken record.** If the diff touches `GLOSSARY-SETTLED.md`, hold it to domain-modeling's rule, quoted from its `SETTLED-FORMAT.md`: "Rows are never deleted and never edited, except the `Status` cell, which only moves forward: `settled` → `reopened` → `superseded`; `settled` or `reopened` → `withdrawn`." Each arrow is one allowed edit, so `settled` → `superseded` is not one. Adding rows is allowed. Report any other edit, or a deleted row.
 
 ## Report
 

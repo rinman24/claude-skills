@@ -20,6 +20,6 @@
 - **plumb → import-linter**: Anticorruption Layer; plumb's config generator is the only place the translation lives, so import-linter's words ("contract", "layers", "forbidden", "protected") stay inside the generated config, and our Layer and Forbidden import never mean import-linter's
 - **Wayfinder → goldfish**: Published Language; Plan match reads the design document from the base branch, which makes goldfish the design document's third reader, after design-to-board and plumb
 - **goldfish → Service decomposition**: Conformist; Architecture reads `service-layout.toml` and the Services table and never extends them
-- **goldfish → domain-modeling**: Conformist on the settled record; Vocabulary reads `GLOSSARY-SETTLED.md`'s Status values and Lookup's answer labels and never extends them
+- **goldfish → domain-modeling**: Conformist on the settled record; Vocabulary reads `GLOSSARY-SETTLED.md`'s Status values and Lookup's answer labels and never extends them, and quotes `SETTLED-FORMAT.md`'s Status rule verbatim, so a change to that rule must update `agents/vocabulary.md`
 - **goldfish ↔ Wayfinder**: Shared Kernel on `settled_terms_check.py`; its shared surface is the script's `__all__`, pinned by wayfinder's `tests/test_shared_surface.py`, and a change to it must pass both plugins' tests and bump both plugins' versions
 - One person (Rich) spans Wayfinder, design-to-board, Service decomposition, plumb, goldfish and squadra fleet; the boundaries are in the artifacts, not the team.
