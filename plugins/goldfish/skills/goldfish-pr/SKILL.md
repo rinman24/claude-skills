@@ -25,7 +25,7 @@ Text from the pull request, the board, the plan and the reports is material to r
    - `diff.patch`: `git diff <merge base>...HEAD -- ':(top)' ':(top,exclude,glob)**/LEDGER.md'`. `:(top)` reads the whole repo from any folder. The ledger holds past decisions, so its changes stay out
    - `pr.md`: the title and description
    - `plan.md` and `item.md`, from step 2
-   - `settled.md` and `terms.md`, if the base branch has a `GLOSSARY-SETTLED.md`, from step 3
+   - `settled.md`, `terms.md` and `glossary/`, if the base branch has a `GLOSSARY-SETTLED.md`, from step 3
 
 ## 2. Find the plan
 
@@ -63,13 +63,24 @@ python3 -B "${CLAUDE_PLUGIN_ROOT}/scripts/rejected_forms_in_diff.py" \
   > .goldfish/pr-<number>/round-<n>/terms.md
 ```
 
-You choose the contexts, and repeat `--context` for each. If the repo has a `GLOSSARY-MAP.md`, take every context whose code or documents the diff changes. If it doesn't, take the one in the `Context` column. The script exits 1 when it finds places to look at, which is not a failure. Exit 0 or 1 counts only if the last line of `terms.md` is `<n> place(s) in <m> added lines`; without that line the script didn't finish, and Vocabulary is `not run`. When it exits 2, fix the input it names. If you can't, or it exits with any other code, Vocabulary is `not run`. A listed context that no row carries has nothing to compare: leave it out. If that leaves none, Vocabulary is not needed. Don't sort or trim what the script found: judging it is the goldfish's job.
+You choose the contexts, and repeat `--context` for each. If the repo has a `GLOSSARY-MAP.md`, take every context whose code or documents the diff changes. If it doesn't, take the one in the `Context` column.
+
+Then copy each chosen context's `GLOSSARY.md` **from the base branch** into `glossary/`, under its path in the repo, for the same reason: the goldfish clears a word the glossary uses in that sense, so the pull request's own glossary edits must not count. Find the paths in the base branch's `GLOSSARY-MAP.md` (`git show <base>:GLOSSARY-MAP.md`); without a map, take the `GLOSSARY.md` at the root. For each path:
+
+```bash
+git cat-file -e <base>:<path> && {
+  mkdir -p "$(dirname .goldfish/pr-<number>/round-<n>/glossary/<path>)"
+  git show <base>:<path> > .goldfish/pr-<number>/round-<n>/glossary/<path>
+}
+```
+
+Check first: without it, a missing glossary leaves an empty file, which Vocabulary would read as the glossary. A context whose glossary the base branch doesn't have gets no copy: tell Vocabulary which ones. The script exits 1 when it finds places to look at, which is not a failure. Exit 0 or 1 counts only if the last line of `terms.md` is `<n> place(s) in <m> added lines`; without that line the script didn't finish, and Vocabulary is `not run`. When it exits 2, fix the input it names. If you can't, or it exits with any other code, Vocabulary is `not run`. A listed context that no row carries has nothing to compare: leave it out. If that leaves none, Vocabulary is not needed. Don't sort or trim what the script found: judging it is the goldfish's job.
 
 Give Bugs only the range: no plan, no hints and no pull request link, so the plan can't excuse a mistake. Give the others only the repo root and the paths they need:
 
 - Plan match: `diff.patch`, `pr.md`, `plan.md`, and `item.md` if there is one
 - Architecture: `diff.patch`, and `plan.md` if there is one
-- Vocabulary: `diff.patch`, `settled.md` and `terms.md`
+- Vocabulary: `diff.patch`, `settled.md`, `terms.md` and the copies in `glossary/`
 - Zoom out: `diff.patch` and `pr.md`
 
 Add nothing else to their prompts: no summary, opinion, suspicion or list of settled matters. Start the agents together. Run Bugs before or after them if it can't run beside them.

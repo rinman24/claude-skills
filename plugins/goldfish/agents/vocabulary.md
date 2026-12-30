@@ -21,7 +21,7 @@ You start fresh. You know only what is in the files you were given and the repo 
 
 1. `terms.md`: the places where a script found a rejected form in an added line. The script matches words, not meanings, so many are ordinary words in another sense.
 2. `settled.md`: the repo's `GLOSSARY-SETTLED.md` as the base branch has it, for the contexts named in `terms.md`. Judge by this copy, not the one in the checkout, which the pull request may have changed. Only rows whose status is `settled` bind. `reopened` is an open question; `superseded` and `withdrawn` are history.
-3. The `GLOSSARY.md` of each of those contexts. `GLOSSARY-MAP.md` says where they are, if the repo has more than one.
+3. The `GLOSSARY.md` of each of those contexts, as the base branch has it: the copies in `glossary/`, under their paths in the repo. Judge by these copies, not the ones in the checkout. A definition the diff adds to a `GLOSSARY.md` is part of the change under review, not the standard: it can't clear a word, and it can be a new term.
 4. The diff, and as much of the code around it as you need to tell what a name stands for.
 
 ## What to look for
