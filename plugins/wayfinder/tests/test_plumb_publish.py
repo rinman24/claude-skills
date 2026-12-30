@@ -945,8 +945,13 @@ def test_the_skill_states_the_clean_up_rule() -> None:
     # the review of 35aaf03, Juval (2026-12-30): Put back owns its whole trigger list; a failed commit isn't one
     assert "a put back applies only to a `config` exit" not in skill
     put = skill[skill.index("   **Put back**:"):].split("\n\n", 1)[0]
-    assert "Do it when `write-entries` exits non-zero, and on anything from `config` but a clean exit 0" in put
-    assert "a failed commit doesn't" in put
+    # the review of b9fe386, Juval (2026-12-30): one trigger form for both; a fixed recovery after a failed commit
+    assert "Do it on anything from `write-entries` or `config` but a clean exit 0" in put
+    assert "not a failed commit, and nothing after one" in put
+    assert "If it doesn't exit 0 (a non-zero exit, a timeout, no exit seen), report its message" in skill
+    assert "If it exits non-zero, report its message, do put back" not in skill
     for words in ("only the commit is missing", "not to run Publish again",
-                  "a hook that changes either config makes it fail"):
+                  "a hook that changes the layout, the document, the map or either config after that `config` makes "
+                  "it fail", "run `PP config --sha <SHA> --root <root>` again",
+                  "If that `config` doesn't exit 0, don't put back"):
         assert words in commit
