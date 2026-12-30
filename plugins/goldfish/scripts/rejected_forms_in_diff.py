@@ -11,6 +11,9 @@ This script adds the reading of a diff:
 - The glossary files, which list rejected forms on purpose, `LEDGER.md` files, which are history, and lock files are
   not read.
 
+The diff must have git's `a/` and `b/` prefixes: the skill's `git diff` pins them, so a `diff.noprefix` setting can't
+change what is read.
+
 A hit is a place to look, not a finding: many rejected forms are ordinary words in another sense. A form split over two
 lines is not found, and neither is one inside a name with no word breaks at all (`githubclient`).
 
@@ -72,21 +75,27 @@ class Place:
     line: AddedLine
 
 
-def _path(field: str) -> str:
-    """A path as a diff header writes it: maybe quoted with C escapes, maybe prefixed with `b/`, maybe tab-ended."""
+def _path(field: str, prefix: str = "") -> str:
+    """A path as a diff header writes it: maybe quoted with C escapes, maybe tab-ended, and with `prefix` (`b/`) taken
+    off. `rename to` and `copy to` paths carry no prefix, so a path that starts `b/` there keeps it."""
     field = field.split("\t")[0] if not field.startswith('"') else field.rstrip("\t")
     if field.startswith('"') and field.endswith('"'):
         field = field[1:-1].encode("latin-1", "backslashreplace").decode("unicode_escape")
         field = field.encode("latin-1", "replace").decode("utf-8", "replace")
-    return field[2:] if field.startswith("b/") else field
+    return field[len(prefix) :] if prefix and field.startswith(prefix) else field
 
 
 def _header_path(rest: str) -> str | None:
     """The path in `diff --git a/<path> b/<path>` when both halves name the same path, as they do for a new file. The
-    halves are split in the middle, not at ` b/`, which a path can hold."""
+    halves are split in the middle, not at ` b/`, which a path can hold. Halves with no `a/` and `b/` (`diff.noprefix`)
+    are read as they are."""
     middle = (len(rest) - 1) // 2
-    old, new = rest[:middle], rest[middle + 1 :]
-    return _path(new) if rest[middle : middle + 1] == " " and old.replace("a/", "b/", 1) == new else None
+    old, new = _path(rest[:middle]), _path(rest[middle + 1 :])
+    if rest[middle : middle + 1] != " ":
+        return None
+    if old.startswith("a/") and new.startswith("b/") and old[2:] == new[2:]:
+        return new[2:]
+    return new if old == new else None
 
 
 def _skipped(path: str) -> bool:
@@ -141,10 +150,10 @@ def added_lines(diff: str) -> Iterator[AddedLine]:
         elif line.startswith("new file mode"):
             path_due = True
         elif line.startswith(("rename to ", "copy to ")):
-            moved = _path(line.split(" ", 2)[2])
+            moved = _path(line.split(" ", 2)[2])  # never prefixed
             path_due = True
         elif line.startswith("+++ "):
-            path = _path(line[len("+++ ") :])
+            path = _path(line[len("+++ ") :], prefix="b/")
     yield from path_line()
 
 

@@ -223,6 +223,21 @@ def test_lone_carriage_return_in_a_removed_line_keeps_the_count() -> None:
     assert [(line.number, line.written) for line in added_lines(diff)] == [(1, "slice")]
 
 
+# With `diff.noprefix`, as git writes it when the prefixes aren't pinned.
+NOPREFIX_EMPTY_NEW = "diff --git data/vertical_slice.py data/vertical_slice.py\nnew file mode 100644\nindex 0000000..e69de29\n"
+
+
+def test_header_path_with_no_prefixes_is_read_whole() -> None:
+    assert [(line.path, line.number) for line in added_lines(NOPREFIX_EMPTY_NEW)] == [("data/vertical_slice.py", 0)]
+
+
+@pytest.mark.parametrize("verb", ["rename", "copy"])
+def test_moved_path_that_starts_with_b_slash_keeps_it(verb: str) -> None:
+    diff = f"diff --git a/x.py b/b/slice.py\nsimilarity index 100%\n{verb} from x.py\n{verb} to b/slice.py\n"
+
+    assert [line.path for line in added_lines(diff)] == ["b/slice.py"]
+
+
 def test_unknown_context_is_bad_input(settled_path: Path, make_diff: Callable[..., Path]) -> None:
     lines, code = run(make_diff("x"), settled_path, ["Fleat"])
 
