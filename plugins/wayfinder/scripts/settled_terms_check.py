@@ -55,7 +55,9 @@ EXIT_BAD_INPUT = 2
 
 HEADER = ("Term", "Rejected", "Context", "Ruling", "Status", "Settled", "Ref")
 ENGINE_NAME = re.compile(r"(?:[A-Z][a-z0-9]+)+Engine")
-WORD_BREAK = re.compile(r"(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])|(?<=[A-Za-z])(?=\d)")
+# The middle branch splits an all-caps run before its last capital when a word follows (`HTTPServer`), but not before a
+# plural `s` (`userIDs`, `getURLsFor`), which would split the acronym itself.
+WORD_BREAK = re.compile(r"(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])(?![A-Z]s(?![a-z]))|(?<=[A-Za-z])(?=\d)")
 READ_STATUSES = ("settled", "reopened")
 STATUSES = (*READ_STATUSES, "superseded", "withdrawn")
 
@@ -102,7 +104,7 @@ def normalize(text: str) -> str:
 
 def words(text: str) -> str:
     """`normalize`, after splitting code names into words at case breaks and before digits (`verticalSliceId`,
-    `HTTPVerticalSlice2`, `GitHub`; `ApiV2` is `api v 2`). Forms are read the same way, so `V2` is `v 2`."""
+    `HTTPVerticalSlice2`, `GitHub`, `userIDs`; `ApiV2` is `api v 2`). Forms are read the same way, so `V2` is `v 2`."""
     return normalize(WORD_BREAK.sub(" ", text))
 
 

@@ -64,3 +64,26 @@ def test_read_rows_refuses_a_context_no_row_carries(make_settled: Callable[..., 
 
     with pytest.raises(BadInput):
         read_rows(path.read_text(encoding="utf-8"), "Fleat")
+
+
+@pytest.mark.parametrize(
+    ("written", "read"),
+    [
+        ("userIDs = load()", "user ids = load()"),
+        ("listAPIs", "list apis"),
+        ("getURLsFor", "get urls for"),
+        ("HTTPServer", "http server"),
+        ("APIStatus", "api status"),
+    ],
+)
+def test_split_reading_keeps_an_acronym_with_its_plural(written: str, read: str) -> None:
+    assert words(written) == read
+
+
+@pytest.mark.parametrize("written", ["userIDs = load()", "listAPIs", "getURLsFor(x)"])
+def test_split_reading_finds_an_acronym_with_its_plural(written: str) -> None:
+    rows = [Row(terms=("Key",), rejected=("ID", "API", "URL"), status="settled")]
+
+    hits = find_hits(rows, [Text(written=written, read=words(written))], read=words)
+
+    assert len(hits) == 1
