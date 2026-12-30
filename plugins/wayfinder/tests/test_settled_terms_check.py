@@ -127,6 +127,16 @@ def test_plural_of_rejected_form_hits(make_settled: Callable[..., Path]) -> None
     assert 'rejected-form(→ Call edge): "Dependency" in "check dependencies"' in lines
 
 
+def test_plural_of_rejected_form_ending_in_vowel_y_hits(make_settled: Callable[..., Path]) -> None:
+    path = make_settled(("Token", "Key", "Wayfinder", "settled"), ("Proxy", "Gateway", "Wayfinder", "settled"))
+
+    lines, code = run("Wayfinder", path, ["rotate api keys", "route through gateways"])
+
+    assert code == EXIT_FAIL
+    assert 'rejected-form(→ Token): "Key" in "rotate api keys"' in lines
+    assert 'rejected-form(→ Proxy): "Gateway" in "route through gateways"' in lines
+
+
 def test_rejected_form_inside_a_longer_settled_term_is_that_term(make_settled: Callable[..., Path]) -> None:
     path = make_settled(
         ("Pulse milestone", "Gate, Milestone", "Wayfinder", "settled"),
