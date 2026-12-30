@@ -842,3 +842,7 @@ design-to-board (`docs/design-to-board/LESSONS-LEARNED.md`) still apply.
 - **Keeping a file is not the same as keeping it safe.** Nit 5's rule keeps
   each backup as the only copy of an edit, but the backup is in `$TMPDIR`,
   which the OS cleans. When a rule says "keep", ask where, and for how long.
+- **Every test at the default value hides the non-default one.** All 11 CLI
+  tests used `--root .`, so review 6 was the first to see that `backup:` names
+  are relative to the plumb root. Give each path-taking argument one test at a
+  value other than its default.
