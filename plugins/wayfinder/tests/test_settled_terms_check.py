@@ -3,6 +3,8 @@ import subprocess
 from collections.abc import Callable
 from pathlib import Path
 
+import pytest
+
 from settled_terms_check import EXIT_BAD_INPUT, EXIT_FAIL, EXIT_PASS, run
 
 # default_settled_path, make_settled
@@ -205,19 +207,32 @@ def test_engine_in_prose_is_not_masked(make_settled: Callable[..., Path]) -> Non
 
 
 
-def test_form_with_a_capital_inside_is_found_in_an_engine_name(make_settled: Callable[..., Path]) -> None:
-    path = make_settled(("Forge", "GitHub", "Svc", "settled"))
+@pytest.mark.parametrize(
+    ("term", "form", "name"),
+    [
+        ("Forge", "GitHub", "GitHubSyncEngine"),
+        ("Forge", "GitHub", "GithubSyncEngine"),
+        ("Network", "IPv4", "Ipv4GatewayEngine"),
+    ],
+)
+def test_form_with_a_capital_inside_is_found_in_an_engine_name(
+    make_settled: Callable[..., Path], term: str, form: str, name: str
+) -> None:
+    path = make_settled((term, form, "Svc", "settled"))
 
-    lines, code = run("Svc", path, [], engines=("GitHubSyncEngine",))
+    lines, code = run("Svc", path, [], engines=(name,))
 
     assert code == EXIT_FAIL
-    assert 'rejected-form(→ Forge): "GitHub" in "GitHubSyncEngine"' in lines
+    assert f'rejected-form(→ {term}): "{form}" in "{name}"' in lines
 
 
-def test_term_with_a_capital_inside_still_covers_its_form_in_an_engine_name(make_settled: Callable[..., Path]) -> None:
+@pytest.mark.parametrize("name", ["GitHubPagesEngine", "GithubPagesEngine"])
+def test_term_with_a_capital_inside_still_covers_its_form_in_an_engine_name(
+    make_settled: Callable[..., Path], name: str
+) -> None:
     path = make_settled(("GitHub Pages", "Pages", "Svc", "settled"))
 
-    _, code = run("Svc", path, [], engines=("GitHubPagesEngine",))
+    _, code = run("Svc", path, [], engines=(name,))
 
     assert code == EXIT_PASS
 

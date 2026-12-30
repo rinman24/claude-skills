@@ -49,7 +49,15 @@ def test_settled_term_and_part_of_a_word_are_not_hits(
 
 
 @pytest.mark.parametrize(
-    "line", ["push to GitHub", "push to github", "github_client = 1", "class GitHubClient:", "gitHubToken = 1"]
+    "line",
+    [
+        "push to GitHub",
+        "push to github",
+        "github_client = 1",
+        "class GitHubClient:",
+        "class GithubClient:",
+        "gitHubToken = 1",
+    ],
 )
 def test_form_with_a_capital_inside_is_found_however_the_name_is_written(
     settled_path: Path, make_diff: Callable[..., Path], line: str
@@ -59,6 +67,24 @@ def test_form_with_a_capital_inside_is_found_however_the_name_is_written(
     assert code == EXIT_FAIL
     assert 'rejected-form(→ Forge): "GitHub" [Fleet], 1 place(s)' in lines
 
+
+
+@pytest.mark.parametrize(
+    "line", ["github_pages_url = 1", "githubPagesUrl = 1", "class GitHubPages:", "publish to GitHub Pages"]
+)
+def test_term_with_a_capital_inside_still_covers_its_form_however_the_name_is_written(
+    tmp_path: Path, make_diff: Callable[..., Path], line: str
+) -> None:
+    settled = tmp_path / "pages-settled.md"
+    settled.write_text(
+        "# Settled terms\n\n| Term | Rejected | Context | Ruling | Status | Settled | Ref |\n|---|---|---|---|---|---|---|\n"
+        "| GitHub Pages | Pages | Site | A ruling | settled | 2026-12-30 | session:test |\n",
+        encoding="utf-8",
+    )
+
+    lines, code = run(make_diff(line), settled, ["Site"])
+
+    assert code == EXIT_PASS, lines
 
 def test_name_with_no_word_breaks_is_not_split(settled_path: Path, make_diff: Callable[..., Path]) -> None:
     _, code = run(make_diff("githubclient = 1"), settled_path, ["Fleet"])

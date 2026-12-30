@@ -10,8 +10,8 @@ one `Engine`, read as spaced lowercase words (`ApiGatewayEngine` is `api gateway
 Prose texts are read as they are, with no mask.
 
 A text and the forms and Terms it is compared with are always read the same way: prose with `normalize`, a name split
-into words with `words`, which splits the forms and Terms too (`GitHub` is `git hub`, so it is found in
-`GitHubSyncEngine`).
+into words with `words`, which reads the forms and Terms split as written, unsplit and with one capital to a word
+(`GitHub` is `git hub` and `github`, so it is found in `GitHubSyncEngine` and `GithubSyncEngine`).
 
 Rows are read as domain-modeling's Lookup reads them: only `settled` and `reopened` rows. A hit on a `settled` row's
 Rejected form fails; a hit on a `reopened` row's is reported as `reopened` and passes (the question is open). Choosing
@@ -169,16 +169,29 @@ def engine(name: str) -> Text | None:
     return Text(written=name, read=read, mask=(len(read) - len("engine"), len(read)))
 
 
+def _readings(form: str, read: Callable[[str], str]) -> set[str]:
+    """How `form` may appear in a text read with `read`. Prose (`normalize`) has one reading. A name split into words
+    may write a form's inner capital or drop it (`GitHub`, `Github`; `IPv4`, `Ipv4`), so a form split into words is
+    read as written, unsplit, and with each word given one capital."""
+    if read is normalize:
+        return {normalize(form)}
+    one_capital = " ".join(word.capitalize() for word in form.replace("-", " ").split())
+    return {read(form), normalize(form), read(one_capital)}
+
+
 def find_hits(rows: list[Row], texts: list[Text], read: Callable[[str], str] = normalize) -> list[Hit]:
     """Each Rejected form that occurs in a text outside a longer settled Term and outside the text's mask, with the
-    row's Term and status. `read` is how the texts were read; the forms and Terms are read the same way."""
-    terms = {read(term) for row in rows for term in row.terms}
+    row's Term and status. `read` is how the texts were read; the forms and Terms are read the same way, in each of
+    their readings (`_readings`)."""
+    terms = {reading for row in rows for term in row.terms for reading in _readings(term, read)}
     hits = []
     for text in texts:
         covers = [span for term in terms for span in _spans(text.read, term)]
         for row in rows:
             for form in row.rejected:
-                spans = [span for span in _spans(text.read, read(form)) if span != text.mask]
+                spans = [
+                    span for reading in _readings(form, read) for span in _spans(text.read, reading) if span != text.mask
+                ]
                 if any(not _covered(span, covers) for span in spans):
                     hits.append(Hit(form=form, term=", ".join(row.terms), text=text.written, status=row.status))
     return hits
