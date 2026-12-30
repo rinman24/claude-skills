@@ -861,3 +861,15 @@ design-to-board (`docs/design-to-board/LESSONS-LEARNED.md`) still apply.
   holding the pytest command does not word-split in zsh, so the first "red"
   check ran nothing. Write the command out, or check that the output shows a
   test count.
+
+## 2026-12-30 · T2-pub-3 (the commit-step split)
+
+- **A structural split moves findings; it doesn't end them.** After the split,
+  the review still found 4 issues, but none changed Put back's trigger: they
+  sat in the new step and in the new "make sure the run has ended" check. Name
+  the boundary test before the split (Juval's: does a finding change the
+  trigger?) so the next review can be read against it, not just counted.
+- **A new instruction to act on processes needs its own scope rule.** "Find
+  and stop a running script with that subcommand and `--root`" read fine
+  alone; the review saw that `--root .` matches every worktree. When text
+  tells the agent to stop a process, say how it knows the process is its own.
