@@ -9,6 +9,10 @@ one `Engine`, read as spaced lowercase words (`ApiGatewayEngine` is `api gateway
 `engine` suffix is the layer's word, not the domain's, and doesn't count; a name that doesn't follow the rule fails.
 Prose texts are read as they are, with no mask.
 
+A text and the forms and Terms it is compared with are always read the same way: prose with `normalize`, a name split
+into words with `words`, which splits the forms and Terms too (`GitHub` is `git hub`, so it is found in
+`GitHubSyncEngine`).
+
 Rows are read as domain-modeling's Lookup reads them: only `settled` and `reopened` rows. A hit on a `settled` row's
 Rejected form fails; a hit on a `reopened` row's is reported as `reopened` and passes (the question is open). Choosing
 the context stays with the model.
@@ -26,6 +30,7 @@ from __future__ import annotations
 import argparse
 import re
 import sys
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -35,7 +40,7 @@ EXIT_BAD_INPUT = 2
 
 HEADER = ("Term", "Rejected", "Context", "Ruling", "Status", "Settled", "Ref")
 ENGINE_NAME = re.compile(r"(?:[A-Z][a-z0-9]+)+Engine")
-ENGINE_WORD = re.compile(r"[A-Z][a-z0-9]+")
+WORD_BREAK = re.compile(r"(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])|(?<=[A-Za-z]{3})(?=\d)")
 READ_STATUSES = ("settled", "reopened")
 STATUSES = (*READ_STATUSES, "superseded", "withdrawn")
 
@@ -78,6 +83,11 @@ class Text:
 def normalize(text: str) -> str:
     """Read every hyphen as a space, ignore case, and collapse runs of whitespace."""
     return " ".join(text.replace("-", " ").casefold().split())
+
+
+def words(text: str) -> str:
+    """`normalize`, after splitting code names into words (`verticalSliceId`, `HTTPVerticalSlice2`, `GitHub`)."""
+    return normalize(WORD_BREAK.sub(" ", text))
 
 
 def _cells(line: str) -> list[str]:
@@ -140,20 +150,20 @@ def engine(name: str) -> Text | None:
     """An Engine name read as spaced lowercase words, its `engine` suffix masked; None if it breaks the rule."""
     if ENGINE_NAME.fullmatch(name) is None:
         return None
-    read = " ".join(word.casefold() for word in ENGINE_WORD.findall(name))
+    read = words(name)
     return Text(written=name, read=read, mask=(len(read) - len("engine"), len(read)))
 
 
-def find_hits(rows: list[Row], texts: list[Text]) -> list[Hit]:
+def find_hits(rows: list[Row], texts: list[Text], read: Callable[[str], str] = normalize) -> list[Hit]:
     """Each Rejected form that occurs in a text outside a longer settled Term and outside the text's mask, with the
-    row's Term and status."""
-    terms = {normalize(term) for row in rows for term in row.terms}
+    row's Term and status. `read` is how the texts were read; the forms and Terms are read the same way."""
+    terms = {read(term) for row in rows for term in row.terms}
     hits = []
     for text in texts:
         covers = [span for term in terms for span in _spans(text.read, term)]
         for row in rows:
             for form in row.rejected:
-                spans = [span for span in _spans(text.read, normalize(form)) if span != text.mask]
+                spans = [span for span in _spans(text.read, read(form)) if span != text.mask]
                 if any(not _covered(span, covers) for span in spans):
                     hits.append(Hit(form=form, term=", ".join(row.terms), text=text.written, status=row.status))
     return hits
@@ -207,9 +217,10 @@ def run(
     except (OSError, BadInput) as error:
         return [f"Check 4 can't read {settled_path}: {error}"], EXIT_BAD_INPUT
     read_engines = {name: engine(name) for name in engines}
-    checked = [prose(text) for text in texts] + [text for text in read_engines.values() if text is not None]
+    named = [text for text in read_engines.values() if text is not None]
     bad_names = [name for name, text in read_engines.items() if text is None]
-    return report(context, rows, find_hits(rows, checked), find_collisions(rows), bad_names)
+    hits = find_hits(rows, [prose(text) for text in texts]) + find_hits(rows, named, read=words)
+    return report(context, rows, hits, find_collisions(rows), bad_names)
 
 
 def main(argv: list[str] | None = None) -> int:

@@ -6,12 +6,13 @@ This script adds the reading of a diff:
 
 - Only added lines are read, and the paths of added and renamed files.
 - Each line is read twice: with `_` as a space, and with code names also split into words (`verticalSliceId`,
-  `VerticalSlice2`). A form found either way is one hit.
+  `VerticalSlice2`). Each reading is compared with the forms read the same way, so `GitHub` is found in `github_client`
+  and in `GitHubClient`. A form found either way is one hit.
 - The glossary files, which list rejected forms on purpose, `LEDGER.md` files, which are history, and lock files are
   not read.
 
 A hit is a place to look, not a finding: many rejected forms are ordinary words in another sense. A form split over two
-lines is not found.
+lines is not found, and neither is one inside a name with no word breaks at all (`githubclient`).
 
     python3 -B rejected_terms_in_diff.py --diff diff.patch --settled GLOSSARY-SETTLED.md \
         --context "Service decomposition" [--context Wayfinder ...]
@@ -32,13 +33,23 @@ from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
 try:
-    from settled_terms_check import EXIT_BAD_INPUT, EXIT_FAIL, EXIT_PASS, BadInput, Row, Text, find_hits, normalize, read_rows
+    from settled_terms_check import (
+        EXIT_BAD_INPUT,
+        EXIT_FAIL,
+        EXIT_PASS,
+        BadInput,
+        Row,
+        Text,
+        find_hits,
+        normalize,
+        read_rows,
+        words,
+    )
 except Exception as error:  # Python's own exit code for this is 1, which means hits: never let a broken checkout say that.
     print(f"Can't load settled_terms_check.py (a symlink to wayfinder's script) beside this script: {error!r}", file=sys.stderr)
     sys.exit(2)
 
 HUNK = re.compile(r"@@ -\d+(?:,(\d+))? \+(\d+)(?:,(\d+))? @@")
-WORD_BREAK = re.compile(r"(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])|(?<=[A-Za-z]{3})(?=\d)")
 SKIPPED_NAMES = ("GLOSSARY.md", "GLOSSARY-MAP.md", "GLOSSARY-SETTLED.md", "LEDGER.md", "package-lock.json", "pnpm-lock.yaml")
 SHOWN_CHARACTERS = 160
 
@@ -114,17 +125,15 @@ def added_lines(diff: str) -> Iterator[AddedLine]:
                 yield AddedLine(path=path, number=0, written=path)
 
 
-def readings(written: str) -> list[Text]:
-    """The line with `_` as a space, and with code names split into words too."""
-    spaced = written.replace("_", " ")
-    split = WORD_BREAK.sub(" ", spaced)
-    return [Text(written=written, read=normalize(text)) for text in dict.fromkeys((spaced, split))]
-
-
 def find_places(context: str, rows: list[Row], lines: list[AddedLine]) -> list[Place]:
+    """Each line with `_` as a space, read as it is and with code names split into words (`words`), each reading
+    compared with the forms read the same way."""
     places = []
     for line in lines:
-        hits = dict.fromkeys(find_hits(rows, readings(line.written)))
+        spaced = line.written.replace("_", " ")
+        found = find_hits(rows, [Text(written=line.written, read=normalize(spaced))])
+        found += find_hits(rows, [Text(written=line.written, read=words(spaced))], read=words)
+        hits = dict.fromkeys(found)
         places += [Place(context=context, form=h.form, term=h.term, status=h.status, line=line) for h in hits]
     return places
 

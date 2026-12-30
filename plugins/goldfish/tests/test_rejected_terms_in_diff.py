@@ -48,10 +48,22 @@ def test_settled_term_and_part_of_a_word_are_not_hits(
     assert code == EXIT_PASS
 
 
-def test_form_written_in_camel_case_is_found_unsplit(settled_path: Path, make_diff: Callable[..., Path]) -> None:
-    lines, _ = run(make_diff("push to GitHub"), settled_path, ["Fleet"])
+@pytest.mark.parametrize(
+    "line", ["push to GitHub", "push to github", "github_client = 1", "class GitHubClient:", "gitHubToken = 1"]
+)
+def test_form_with_a_capital_inside_is_found_however_the_name_is_written(
+    settled_path: Path, make_diff: Callable[..., Path], line: str
+) -> None:
+    lines, code = run(make_diff(line), settled_path, ["Fleet"])
 
+    assert code == EXIT_FAIL
     assert 'rejected-form(→ Forge): "GitHub" [Fleet], 1 place(s)' in lines
+
+
+def test_name_with_no_word_breaks_is_not_split(settled_path: Path, make_diff: Callable[..., Path]) -> None:
+    _, code = run(make_diff("githubclient = 1"), settled_path, ["Fleet"])
+
+    assert code == EXIT_PASS
 
 
 def test_reopened_row_is_labelled(settled_path: Path, make_diff: Callable[..., Path]) -> None:
