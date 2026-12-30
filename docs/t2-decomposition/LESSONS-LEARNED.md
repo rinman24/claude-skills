@@ -704,6 +704,14 @@ design-to-board (`docs/design-to-board/LESSONS-LEARNED.md`) still apply.
 - **"Never change an existing entry" needs a rule for each case it blocks.** Reviews found three (a Layer change, a referenced row, an existing service with no entry): each must fail early, named, or Publish rolls back for ever.
 - **Shell and file work in skill prose doesn't converge under review.** Five reviews each found one more case in the pin and layout steps (quoting, config sources, TOML forms). The fix is a script with no shell, a TOML library and an explicit environment (T2-pub-3), not more prose. Put such steps in a script from the start, as T2-cmp did for check 4.
 
+## 2026-12-19 · T2-pub-3
+
+- **A script that needs a newer Python declares it, and the SKILL runs it with uv.** PEP 723 metadata (`requires-python`, pinned packages) and `uv run --no-config --script` remove the 3.9 `python3` question for good; the tests run the CLI the same way.
+- **A YAML parser drops comments, so read the comment from the node's own line.** PyYAML's `compose` gives each scalar's end mark; the text after it on that line is the `# <tag>`. Structure from the parser, comment from the line.
+- **Prove "no existing entry changed" by construction and by parse.** Append text only (the old file is a byte prefix), then re-parse and compare with the old parse plus the new entries; a layout that can't be extended (an inline `services` table) fails named, writing nothing.
+- **A local bare repo is plumb's remote in tests.** Real `git ls-remote`, no network, and it can hold an annotated tag, a stale tag and a branch named to fool the pattern match.
+- **A promise in the SKILL about what a script does on failure grows review findings.** T2-pub-3 review 2 had the SKILL say `config` puts the layout back on failure; review 3 found three paths where it doesn't (early argument errors, a missing backup, SIGTERM), and every list of how a run can end gains a member in the next review. Instead, before it writes, each script prints what an undo needs (`backup:` lines, flushed), and the SKILL, which runs the sequence, puts back from them on anything but a clean exit 0 (T2-D53). The script's own `put back:` lines are a fast path the rule doesn't read. Reviews went 6, 3, 5: a script makes findings cheaper to fix, not fewer.
+
 ## 2026-12-19 · T2-plumb-rq-2
 
 - **Reproduce a patch's commit exactly.** `git am` gave `5a3af31` a new SHA
@@ -733,6 +741,20 @@ design-to-board (`docs/design-to-board/LESSONS-LEARNED.md`) still apply.
   one per commit, across two feature commits and six fix commits. A
   rule plus fixtures for a file-system walk attracts edge cases (links, loops,
   case, permissions); estimate for that.
+
+## 2026-12-23 · T2-pub-3 (review 3's fixes)
+
+- **A kill test must say who is killed.** SIGTERM to the script, SIGKILL to the script, and a kill of its process
+  group are three cases. In-process code covers the first; nothing in the script covers a SIGKILL to it alone (its
+  child runs on). Keep the child in the script's process group so a group or tree kill, which is how a tool timeout
+  ends a run, reaches it, and test that kill.
+- **Two instructions in one handoff can conflict on one word.** "The word stray leaves the SKILL" and Eric's
+  `_Avoid_: stray, orphan` disagree. An _Avoid_ list is where a rejected word belongs; the test allows it only there.
+- **A fake that `exec`s hides grandchildren.** The kill fixture's fake uvx ended in `exec sleep`, so it had no child
+  for the test to find; a forking fake showed the old `config` lost the race on SIGTERM too (Juval). Fake the real
+  process tree, or remove the need for it: plumb now writes into a copy, so who survives a kill no longer matters.
+- **Answer an advisor's blocking questions from the source before ruling.** Reading plumb's config code (eight
+  file-system calls) and one timed run settled both of Juval's questions in a few minutes.
 
 ## T2-plumb-rq-r6 (2026-12-23)
 
@@ -769,6 +791,21 @@ design-to-board (`docs/design-to-board/LESSONS-LEARNED.md`) still apply.
 - **A ruling that names one kind (service) leaves a gap for the next kind
   (exemption).** Ask before you build, not after; here Juval closed it.
 
+## 2026-12-28 · T2-pub-3 (review 4)
+
+- **A skip guard can turn a loud red into a quiet green.** Fix #2's
+  `importorskip` saved the other tests but made "1 skipped, exit 0" the
+  progress report. When a module needs extra packages, skip it so the others
+  run, and add one test that fails, naming what is missing and the full-run
+  command (Juval). Read the requirements from the one place they are written.
+- **Give a ruling its number when it merges, not only when it is ruled.**
+  Two branches both took T2-D50 and T2-D51. Before the merge, check
+  `origin/main` and renumber the branch's own rulings in the ledger, the
+  handoffs and the board session files.
+- **Read the SHA from the commit's output before you start a review range.**
+  A range typed before the commit existed sent one review to the wrong
+  commits; it was stopped and run again.
+
 ## T2-plumb-rq-r7b (2026-12-28)
 
 - **argparse's `help=` on a subparser does not show in `<sub> --help`.** It shows
@@ -795,3 +832,32 @@ design-to-board (`docs/design-to-board/LESSONS-LEARNED.md`) still apply.
 - **A cloud session can build an item, but not run a check that needs the App
   token.** The keychain and `wren.sh` are only on Rich's Mac. Put that check in
   his queue as one command.
+
+## 2026-12-28 · T2-pub-3 (review 5)
+
+- **A lesson written down does not stop the slip; a step order does.** Review
+  4's lesson ("read the SHA from the commit's output") was repeated here: a
+  review range typed in the same message as the commit. Commit in one message;
+  start the review in the next, from the SHA it printed.
+- **Keeping a file is not the same as keeping it safe.** Nit 5's rule keeps
+  each backup as the only copy of an edit, but the backup is in `$TMPDIR`,
+  which the OS cleans. When a rule says "keep", ask where, and for how long.
+- **Every test at the default value hides the non-default one.** All 11 CLI
+  tests used `--root .`, so review 6 was the first to see that `backup:` names
+  are relative to the plumb root. Give each path-taking argument one test at a
+  value other than its default.
+
+## 2026-12-30 · T2-pub-3 (review 6, fix 1)
+
+- **A rule restated at a call site becomes a second, different rule.** Fix 1's
+  first commit wrote "a put back applies only to …" in the commit paragraph;
+  the Put back definition and step 5 already said it, and now all three
+  disagreed. State a rule once, in its definition, and refer to it elsewhere.
+- **Three patch rounds on one paragraph is a structure signal.** Each fix to
+  the commit-failure branch added an exception, and each review found three or
+  four more at the same seam. Set a stop rule before the next patch (Juval:
+  one more finding at the seam means split the step), and keep to it.
+- **Check the test command runs before you trust a red.** A shell variable
+  holding the pytest command does not word-split in zsh, so the first "red"
+  check ran nothing. Write the command out, or check that the output shows a
+  test count.
