@@ -32,6 +32,27 @@ def test_rejected_form_is_found_however_the_name_is_written(
     assert f"  src/app.py:2: {line}" in lines
 
 
+@pytest.mark.parametrize(
+    ("form", "line"),
+    [("V2", "apiV2Client = 1"), ("V2G", "fleetV2gClient = 1"), ("Db", "userDb2 = 1"), ("Id", "userId2 = 1")],
+)
+def test_short_form_beside_a_digit_is_found(
+    tmp_path: Path, make_diff: Callable[..., Path], form: str, line: str
+) -> None:
+    settled = tmp_path / "short-forms.md"
+    settled.write_text(
+        "| Term | Rejected | Context | Ruling | Status | Settled | Ref |\n"
+        "|---|---|---|---|---|---|---|\n"
+        f"| Next | {form} | Fleet | r | settled | 2026-12-30 | - |\n",
+        encoding="utf-8",
+    )
+
+    lines, code = run(make_diff(line), settled, ["Fleet"])
+
+    assert code == EXIT_FAIL
+    assert f"  src/app.py:2: {line}" in lines
+
+
 def test_removed_and_unchanged_lines_are_not_read(settled_path: Path, make_diff: Callable[..., Path]) -> None:
     lines, code = run(make_diff("increment = 1"), settled_path, ["Fleet"])
 

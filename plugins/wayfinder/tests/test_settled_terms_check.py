@@ -226,6 +226,69 @@ def test_form_with_a_capital_inside_is_found_in_an_engine_name(
     assert f'rejected-form(→ {term}): "{form}" in "{name}"' in lines
 
 
+@pytest.mark.parametrize("name", ["ApiV2Engine", "ApiV2GatewayEngine"])
+def test_short_form_with_a_digit_is_found_after_a_case_break(make_settled: Callable[..., Path], name: str) -> None:
+    path = make_settled(("Next", "V2", "Svc", "settled"))
+
+    lines, code = run("Svc", path, [], engines=(name,))
+
+    assert code == EXIT_FAIL
+    assert f'rejected-form(→ Next): "V2" in "{name}"' in lines
+
+
+@pytest.mark.parametrize(("form", "name"), [("Db", "UserDb2Engine"), ("Id", "UserId2Engine")])
+def test_short_form_followed_by_a_digit_is_found(make_settled: Callable[..., Path], form: str, name: str) -> None:
+    path = make_settled(("Key", form, "Svc", "settled"))
+
+    lines, code = run("Svc", path, [], engines=(name,))
+
+    assert code == EXIT_FAIL
+    assert f'rejected-form(→ Key): "{form}" in "{name}"' in lines
+
+
+@pytest.mark.parametrize(
+    ("term", "form", "name"),
+    [("HTTP2", "HTTP1", "Http11ProxyEngine"), ("V3", "V2", "ApiV22Engine"), ("Db2", "Db", "UserDb2Engine")],
+)
+def test_digits_are_read_whole(make_settled: Callable[..., Path], term: str, form: str, name: str) -> None:
+    path = make_settled((term, form, "Svc", "settled"))
+
+    _, code = run("Svc", path, [], engines=(name,))
+
+    assert code == EXIT_PASS
+
+
+def test_term_ending_in_a_digit_does_not_cover_a_longer_number(make_settled: Callable[..., Path]) -> None:
+    path = make_settled(("API V2", "Api", "Svc", "settled"))
+
+    lines, code = run("Svc", path, [], engines=("ApiV22Engine",))
+
+    assert code == EXIT_FAIL
+    assert 'rejected-form(→ API V2): "Api" in "ApiV22Engine"' in lines
+
+
+@pytest.mark.parametrize(
+    ("term", "form", "name", "expected"),
+    [("ID card", "Id", "Id2CardEngine", EXIT_PASS), ("User", "DB user", "Db2UserEngine", EXIT_FAIL)],
+)
+def test_digit_between_the_words_of_a_form(
+    make_settled: Callable[..., Path], term: str, form: str, name: str, expected: int
+) -> None:
+    path = make_settled((term, form, "Svc", "settled"))
+
+    _, code = run("Svc", path, [], engines=(name,))
+
+    assert code == expected
+
+
+def test_form_that_reads_as_nothing_matches_nothing(make_settled: Callable[..., Path]) -> None:
+    path = make_settled(("Contract module", "-", "Svc", "settled"))
+
+    _, code = run("Svc", path, ["a contract module"], engines=("ContractModuleEngine",))
+
+    assert code == EXIT_PASS
+
+
 @pytest.mark.parametrize("name", ["GitHubPagesEngine", "GithubPagesEngine"])
 def test_term_with_a_capital_inside_still_covers_its_form_in_an_engine_name(
     make_settled: Callable[..., Path], name: str

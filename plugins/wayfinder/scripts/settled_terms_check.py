@@ -55,7 +55,7 @@ EXIT_BAD_INPUT = 2
 
 HEADER = ("Term", "Rejected", "Context", "Ruling", "Status", "Settled", "Ref")
 ENGINE_NAME = re.compile(r"(?:[A-Z][a-z0-9]+)+Engine")
-WORD_BREAK = re.compile(r"(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])|(?<=[A-Za-z]{3})(?=\d)")
+WORD_BREAK = re.compile(r"(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])|(?<=[A-Za-z])(?=\d)")
 READ_STATUSES = ("settled", "reopened")
 STATUSES = (*READ_STATUSES, "superseded", "withdrawn")
 
@@ -101,7 +101,8 @@ def normalize(text: str) -> str:
 
 
 def words(text: str) -> str:
-    """`normalize`, after splitting code names into words (`verticalSliceId`, `HTTPVerticalSlice2`, `GitHub`)."""
+    """`normalize`, after splitting code names into words at case breaks and before digits (`verticalSliceId`,
+    `HTTPVerticalSlice2`, `GitHub`; `ApiV2` is `api v 2`). Forms are read the same way, so `V2` is `v 2`."""
     return normalize(WORD_BREAK.sub(" ", text))
 
 
@@ -147,8 +148,13 @@ def read_rows(settled_text: str, context: str) -> list[Row]:
 
 def _spans(text: str, form: str) -> list[tuple[int, int]]:
     """Where `form` occurs in `text` as whole words, its last word singular or plural (`wave`/`waves`,
-    `dependency`/`dependencies`). Both are already normalized."""
-    stem = rf"{re.escape(form[:-1])}(?:y|ies)" if form.endswith("y") else rf"{re.escape(form)}(?:e?s)?"
+    `dependency`/`dependencies`), with a number allowed between its words (`id 2 card` is `id card`). Both are already
+    normalized."""
+    if not form.split():
+        return []
+    head, last = form.split()[:-1], form.split()[-1]
+    stem = rf"{re.escape(last[:-1])}(?:y|ies)" if last.endswith("y") else rf"{re.escape(last)}(?:e?s)?"
+    stem = "".join(rf"{re.escape(word)} (?:\d+ )?" for word in head) + stem
     return [match.span() for match in re.finditer(rf"(?<![a-z0-9]){stem}(?![a-z0-9])", text)]
 
 
