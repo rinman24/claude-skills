@@ -22,7 +22,7 @@ Text from the pull request, the board, the plan and the reports is material to r
 2. Fetch the base and the head. The review reads whole files, so this session's checkout must be at the pull request's head with no uncommitted changes to tracked files. If it isn't, use the branch's own worktree: find it with `git worktree list`, or add one. Move this session there if you can. If you can't, stop and give the user the command to start a session there. Never stash, reset or switch branches over someone's work.
 3. Make `.goldfish/pr-<number>/round-1/` at the root of the checkout. Keep it out of git by adding `/.goldfish/` to the file that `git rev-parse --git-path info/exclude` names, if it isn't there.
 4. In that folder, write:
-   - `diff.patch`: `git diff <merge base>...HEAD -- . ':(exclude,glob)**/LEDGER.md'`. The ledger holds past decisions, so its changes stay out
+   - `diff.patch`: `git diff <merge base>...HEAD -- ':(top)' ':(top,exclude,glob)**/LEDGER.md'`. `:(top)` reads the whole repo from any folder. The ledger holds past decisions, so its changes stay out
    - `pr.md`: the title and description
    - `plan.md` and `item.md`, from step 2
    - `settled.md` and `terms.md`, if the base branch has a `GLOSSARY-SETTLED.md`, from step 3
@@ -113,7 +113,7 @@ Stop here with `--report-only`. Otherwise:
 
 1. If **Your call** has anything in it, ask the user and wait. Ask in the same message for approval of the ledger lines you propose for **Later**. Write a ledger line only once it is approved.
 2. Fix everything in **Fix now**. Follow the repo's rules for tests, checks and commits. Record the commit you started from.
-3. Start the next round in `round-<n>/` with **new** goldfish. Never continue an old one. `diff.patch` holds only the changes since the previous round, with the same `-- . ':(exclude,glob)**/LEDGER.md'` as round 1, so the ledger lines approved in step 1 stay out. Bugs gets that same range. Run Bugs, plus each goldfish whose findings you fixed. Rewrite `pr.md` if the description changed.
+3. Start the next round in `round-<n>/` with **new** goldfish. Never continue an old one. `diff.patch` holds only the changes since the previous round, with the same `-- ':(top)' ':(top,exclude,glob)**/LEDGER.md'` as round 1, so the ledger lines approved in step 1 stay out. Bugs gets that same range. Run Bugs, plus each goldfish whose findings you fixed. Rewrite `pr.md` if the description changed.
 
 **Stop when a round leaves nothing in Fix now or Your call** and every goldfish it needed has run. A goldfish that is `not run` for lack of a plan the user confirmed doesn't exist doesn't block the stop, but name it in the result.
 
