@@ -5,6 +5,7 @@ and test_plumb_publish_requirements.py fails with the full-run command (review 4
 """
 
 import contextlib
+import fcntl
 import json
 import os
 import re
@@ -586,7 +587,7 @@ def test_config_prints_a_backup_of_each_config_before_plumb_runs(tmp_path: Path,
 def test_config_timeout_is_shorter_than_the_skills_bash_timeout() -> None:
     skill = (SCRIPT.parent.parent / "skills" / "wayfinder" / "SKILL.md").read_text(encoding="utf-8")
     found = [int(ms) for ms in re.findall(r"Bash timeout of (\d+) ms", skill)]
-    assert len(found) == 3 and all(pp.PLUMB_TIMEOUT_SECONDS * 1000 < ms for ms in found)
+    assert len(found) == 4 and all(pp.PLUMB_TIMEOUT_SECONDS * 1000 < ms for ms in found)
 
 
 def test_run_clean_timeout_survives_a_cleanup_error(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -610,16 +611,22 @@ sys.path.insert(0, {scripts!r})
 import plumb_publish as pp
 from pathlib import Path
 signal.signal(signal.SIGTERM, signal.SIG_IGN if {ignore_term} else pp._stop)
+time.sleep({delay})
 with pp.holding(Path({root!r})):
     child = subprocess.Popen(["sleep", "30"])
     print(child.pid, flush=True)
     time.sleep(60)
 """
+LONG_AGO = 0  # a stop started long ago: no wait for the start budget
+
+
+def holder(root: Path, ignore_term: bool = False, delay: float = 0) -> subprocess.Popen[str]:
+    code = HOLDER.format(scripts=str(SCRIPT.parent), root=str(root), ignore_term=ignore_term, delay=delay)
+    return subprocess.Popen([sys.executable, "-c", code], stdout=subprocess.PIPE, text=True)
 
 
 def hold(root: Path, ignore_term: bool = False) -> tuple[subprocess.Popen[str], int]:
-    code = HOLDER.format(scripts=str(SCRIPT.parent), root=str(root), ignore_term=ignore_term)
-    run = subprocess.Popen([sys.executable, "-c", code], stdout=subprocess.PIPE, text=True)
+    run = holder(root, ignore_term)
     assert run.stdout is not None
     return run, int(run.stdout.readline())
 
@@ -627,21 +634,26 @@ def hold(root: Path, ignore_term: bool = False) -> tuple[subprocess.Popen[str], 
 def end(run: subprocess.Popen[str], grandchild: int) -> None:
     run.kill()
     run.wait()
-    with contextlib.suppress(ProcessLookupError):
-        os.kill(grandchild, signal.SIGKILL)
+    if grandchild > 0:  # never os.kill(0, …): that is this process group
+        with contextlib.suppress(ProcessLookupError):
+            os.kill(grandchild, signal.SIGKILL)
+
+
+def locks(root: Path) -> list[Path]:
+    return sorted(root.glob(".plumb-publish.*"))
 
 
 def test_stop_with_no_run_ends_at_once(tmp_path: Path) -> None:
-    pp.stop(tmp_path)
-    assert not (tmp_path / pp.LOCK).exists()
+    pp.stop(tmp_path, started=LONG_AGO)
+    assert not locks(tmp_path)
 
 
 def test_stop_ends_the_run_that_holds_the_lock(tmp_path: Path) -> None:
     run, grandchild = hold(tmp_path)
     try:
-        pp.stop(tmp_path)
+        pp.stop(tmp_path, started=LONG_AGO)
         run.wait(timeout=5)
-        assert not (tmp_path / pp.LOCK).exists()
+        assert not locks(tmp_path)
     finally:
         end(run, grandchild)
 
@@ -653,10 +665,10 @@ def test_a_sigkilled_run_lets_go_of_the_lock_and_its_child_never_held_it(tmp_pat
     try:
         run.kill()
         run.wait()
-        assert (tmp_path / pp.LOCK).exists()
+        assert len(locks(tmp_path)) == 1
         start = time.monotonic()
-        pp.stop(tmp_path)
-        assert time.monotonic() - start < 1 and not (tmp_path / pp.LOCK).exists()
+        pp.stop(tmp_path, started=LONG_AGO)
+        assert time.monotonic() - start < 1 and not locks(tmp_path)
     finally:
         end(run, grandchild)
 
@@ -664,7 +676,7 @@ def test_a_sigkilled_run_lets_go_of_the_lock_and_its_child_never_held_it(tmp_pat
 def test_stop_kills_a_run_that_ignores_sigterm(tmp_path: Path) -> None:
     run, grandchild = hold(tmp_path, ignore_term=True)
     try:
-        pp.stop(tmp_path, term_wait=0.5, kill_wait=5)
+        pp.stop(tmp_path, started=LONG_AGO, term_wait=0.5, kill_wait=5)
         assert run.wait(timeout=5) == -signal.SIGKILL
     finally:
         end(run, grandchild)
@@ -675,7 +687,7 @@ def test_stop_fails_when_the_run_wont_end(tmp_path: Path, monkeypatch: pytest.Mo
     monkeypatch.setattr(pp, "_signal", lambda pid, number: None)
     try:
         with pytest.raises(pp.Failure, match="still holds"):
-            pp.stop(tmp_path, term_wait=0.2, kill_wait=0.2)
+            pp.stop(tmp_path, started=LONG_AGO, term_wait=0.2, kill_wait=0.2)
     finally:
         end(run, grandchild)
 
@@ -687,7 +699,7 @@ def test_stop_never_touches_another_roots_run(tmp_path: Path) -> None:
     b.mkdir()
     run, grandchild = hold(a)
     try:
-        pp.stop(b)
+        pp.stop(b, started=LONG_AGO)
         assert run.poll() is None
     finally:
         end(run, grandchild)
@@ -699,10 +711,11 @@ def test_a_second_run_on_the_same_root_is_refused_before_any_backup(
     monkeypatch.chdir(tmp_path)
     (tmp_path / "answers.json").write_text("{}", encoding="utf-8")
     try:
-        assert pp.main(["config", "--sha", "a" * 40, "--root", "."]) == pp.EXIT_FAIL
-        assert pp.main(["write-entries", "--root", ".", "--document", "d.md", "--answers", "answers.json"]) == pp.EXIT_FAIL
+        assert pp.main(["config", "--sha", "a" * 40, "--root", "."]) == pp.EXIT_HELD
+        assert pp.main(["write-entries", "--root", ".", "--document", "d.md", "--answers", "answers.json"]) == pp.EXIT_HELD
         out = capsys.readouterr()
-        assert "another Publish run" in out.err and pp.BACKUP not in out.out
+        assert out.err.count(f"{pp.HELD} another Publish run (PID {run.pid}) holds") == 2 and pp.BACKUP not in out.out
+        assert len(locks(tmp_path)) == 1  # the refused runs left nothing
     finally:
         end(run, grandchild)
 
@@ -714,7 +727,111 @@ def test_stop_waits_longer_than_a_stopped_run_takes_to_end() -> None:
 
 def test_stop_exits_0_from_the_command_line(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.chdir(tmp_path)
-    assert pp.main(["stop", "--root", "."]) == pp.EXIT_PASS
+    past = str(int(time.time()) - pp.START_BUDGET_SECONDS - 1)
+    assert pp.main(["stop", "--root", ".", "--started", past]) == pp.EXIT_PASS
+    with pytest.raises(SystemExit):
+        pp.main(["stop", "--root", "."])  # --started is required
+
+
+CONTENDER = """
+import sys, time
+sys.path.insert(0, {scripts!r})
+import plumb_publish as pp
+from pathlib import Path
+root, log = Path({root!r}), Path({log!r})
+refused = (getattr(pp, "Held", pp.Failure), pp.Failure)
+for _ in range(40):
+    try:
+        with pp.holding(root):
+            with log.open("a") as f: f.write("in\\n")
+            time.sleep(0.005)
+            with log.open("a") as f: f.write("out\\n")
+    except refused:
+        pass
+"""
+
+
+def test_no_two_runs_ever_hold_the_root_at_once(tmp_path: Path) -> None:
+    """The review of f6b40f2 #1 (Juval, 2026-12-30). Probabilistic: it must be red at f6b40f2 before the fix."""
+    log = tmp_path / "log"
+    code = CONTENDER.format(scripts=str(SCRIPT.parent), root=str(tmp_path), log=str(log))
+    runs = [subprocess.Popen([sys.executable, "-c", code]) for _ in range(8)]
+    assert [run.wait(timeout=120) for run in runs] == [0] * 8
+    lines = log.read_text(encoding="utf-8").split()
+    assert lines and lines == ["in", "out"] * (len(lines) // 2)
+    assert not locks(tmp_path)
+
+
+def test_a_run_locks_only_a_file_it_created_and_sweeps_a_stale_one(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """f6b40f2 #1: a run never takes the exclusive lock on a file another process made."""
+    (tmp_path / ".plumb-publish.4242.0123456789abcdef.lock").write_text("", encoding="utf-8")
+    real, exclusive = fcntl.flock, []
+
+    def spy(descriptor: int, operation: int) -> None:
+        if operation & fcntl.LOCK_EX:
+            exclusive.append(os.fstat(descriptor).st_ino)
+        real(descriptor, operation)
+
+    monkeypatch.setattr(fcntl, "flock", spy)
+    with pp.holding(tmp_path):
+        own = locks(tmp_path)
+        assert [p.name.split(".")[2] for p in own] == [str(os.getpid())]
+        assert exclusive == [own[0].stat().st_ino]
+    assert not locks(tmp_path)
+
+
+def test_stop_never_signals_a_pid_from_a_file_no_run_holds(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """f6b40f2 #3: a SIGKILLed run's file names a PID that now belongs to an unrelated process."""
+    run, grandchild = hold(tmp_path)
+    bystander = subprocess.Popen(["sleep", "30"])
+    (tmp_path / f".plumb-publish.{bystander.pid}.0123456789abcdef.lock").write_text("", encoding="utf-8")
+    sent: list[int] = []
+    real = pp._signal
+
+    def record(pid: int, number: int) -> None:
+        sent.append(pid)
+        real(pid, number)
+
+    monkeypatch.setattr(pp, "_signal", record)
+    try:
+        pp.stop(tmp_path, started=LONG_AGO)
+        assert sent == [run.pid] and bystander.poll() is None
+        run.wait(timeout=5)
+        assert not locks(tmp_path)
+    finally:
+        end(run, grandchild)
+        bystander.kill()
+        bystander.wait()
+
+
+def test_stop_waits_out_the_start_budget_and_ends_a_run_that_takes_the_lock_late(tmp_path: Path) -> None:
+    """f6b40f2 #2: no exit seen before the budget; the run takes the lock after stop began."""
+    late = holder(tmp_path, delay=1.0)
+    start = time.monotonic()
+    try:
+        pp.stop(tmp_path, started=time.time(), budget=2.0)
+        assert time.monotonic() - start >= 2.0
+        late.wait(timeout=5)
+        assert not locks(tmp_path)
+    finally:
+        assert late.stdout is not None
+        line = late.stdout.readline().strip()
+        end(late, int(line) if line.isdigit() else 0)
+
+
+def test_stop_ends_inside_its_bash_timeout() -> None:
+    """f6b40f2 #2: a run that takes the lock just before the boundary still gets SIGTERM, 30 s, SIGKILL, 5 s."""
+    skill = (SCRIPT.parent.parent / "skills" / "wayfinder" / "SKILL.md").read_text(encoding="utf-8")
+    found = [int(ms) for ms in re.findall(r"Bash timeout of (\d+) ms", skill)]
+    worst = pp.START_BUDGET_SECONDS + pp.TERM_WAIT_SECONDS + pp.KILL_WAIT_SECONDS + 1
+    assert len(found) == 4 and all(worst * 1000 < ms for ms in found)
+    assert '`PP stop --root <root> --started "$(date +%s)"` with a Bash timeout of 600000 ms' in skill
+
+
+def test_held_is_exit_4_and_its_own_prefix() -> None:
+    """f6b40f2 #4: lock contention is told apart from a failure."""
+    assert pp.EXIT_HELD == 4 and pp.HELD in pp.PREFIXES and pp.EXIT_HELD not in (pp.EXIT_FAIL, pp.EXIT_BAD_INPUT)
 
 
 # T2-D61 (2), branch B: the Bash tool doesn't stop a command on its timeout, so a run started late refuses to write
@@ -723,7 +840,7 @@ def test_stop_exits_0_from_the_command_line(tmp_path: Path, monkeypatch: pytest.
 def test_start_budget_is_shorter_than_each_bash_timeout_in_the_skill() -> None:
     skill = (SCRIPT.parent.parent / "skills" / "wayfinder" / "SKILL.md").read_text(encoding="utf-8")
     found = [int(ms) for ms in re.findall(r"Bash timeout of (\d+) ms", skill)]
-    assert len(found) == 3 and all(pp.START_BUDGET_SECONDS * 1000 < ms for ms in found)
+    assert len(found) == 4 and all(pp.START_BUDGET_SECONDS * 1000 < ms for ms in found)
 
 
 def test_a_run_started_past_the_budget_exits_1_before_any_backup(
@@ -737,16 +854,19 @@ def test_a_run_started_past_the_budget_exits_1_before_any_backup(
                     "--started", late]) == pp.EXIT_FAIL
     out = capsys.readouterr()
     assert out.err.count(f"{pp.START_BUDGET_SECONDS} s") == 2 and pp.BACKUP not in out.out
-    assert not (tmp_path / pp.LOCK).exists()
+    assert not locks(tmp_path)
 
 
 def test_the_skill_gives_every_agent_run_a_start_time() -> None:
     skill = (SCRIPT.parent.parent / "skills" / "wayfinder" / "SKILL.md").read_text(encoding="utf-8")
     put = skill[skill.index("   **Put back**:"):].split("\n\n", 1)[0]
     assert (f"Each run you start is given `--started \"$(date +%s)\"` and refuses to begin writing more than "
-            f"{pp.START_BUDGET_SECONDS} s after it, so a run that hadn't taken the lock when `stop` exits 0 never "
-            "writes.") in put
+            f"{pp.START_BUDGET_SECONDS} s after it, and `stop` exits 0 only once no run holds the lock and "
+            f"{pp.START_BUDGET_SECONDS} s have passed since its own start, so a run that hadn't taken the lock when "
+            "`stop` exits 0 never writes.") in put
+    assert "it exits 0 as soon as no run holds the lock, at once if none did" not in skill
     started = '--started "$(date +%s)"'
+    assert f"`PP stop --root <root> {started}`" in put
     assert f"`PP write-entries --root <root> --document <document> --answers <file> {started}`" in skill
     assert skill.count(f"`PP config --sha <SHA> --root <root> {started}`") == 2
     assert f"config --sha <SHA> --root <root>`, then the `git add`" in skill  # the user's command has none
@@ -1097,7 +1217,7 @@ def test_the_skill_states_the_clean_up_rule() -> None:
     assert "keep every backup and name each path (Clean up)" in commit
     assert "a put back applies only to a `config` exit" not in skill
     put = skill[skill.index("   **Put back**:"):].split("\n\n", 1)[0]
-    assert "Do it in step 5, on anything from `write-entries` or `config` but a clean exit 0" in put
+    assert "Do it in step 5, on anything from `write-entries` or `config` but a clean exit 0 or exit 4" in put
     assert "Nothing else calls for a put back: step 6 never puts back." in put
     assert "nothing after one" not in skill and "don't put back" not in commit
     # T2-D57 (4), Rich (2026-12-30): a put back also deletes a temporary file a stopped run left in the plumb root
@@ -1106,7 +1226,8 @@ def test_the_skill_states_the_clean_up_rule() -> None:
     assert "with step 1's answers file and a Bash timeout of 600000 ms" in step5
     assert "After a timeout or no exit seen, first make sure that run has ended" in put
     assert "If it won't end, don't put back" in put
-    assert "If it doesn't exit 0 (a non-zero exit, a timeout, no exit seen), report its message" in step5
+    assert "If it doesn't exit 0 or 4 (any other non-zero exit, a timeout, no exit seen), report its message" in step5
+    assert "If it doesn't exit 0 (a non-zero exit" not in skill
     assert "If it exits non-zero, report its message, do put back" not in skill
     # f30744d #1-#3: the agent runs the second config; a config-rewriting hook loops; the user's way out
     for words in ("not to run Publish again", "run `PP config --sha <SHA> --root <root> --started \"$(date +%s)\"` yourself",
@@ -1118,12 +1239,12 @@ def test_the_skill_states_the_clean_up_rule() -> None:
     assert "with the same Bash timeout" not in skill
     assert "Tell them to fix what made the commit fail, then run" not in skill
     # the review of d06b607 #1-#3 (Juval, 2026-12-30): the script's lock, not a process listing, says the run has ended
-    assert "After a timeout or no exit seen, first make sure that run has ended: run `PP stop --root <root>`." in put
-    assert ("While `write-entries` or `config` runs, it holds a lock on the plumb root (`.plumb-publish.lock` there), and "
-            "the OS lets go of it when the run ends, however it ends.") in put
-    assert f"`.{pp.LOCK.lstrip('.')}` there" in put
-    assert (f"sends SIGTERM to the run that holds it, waits up to {pp.TERM_WAIT_SECONDS} s, then sends SIGKILL and waits "
-            f"up to {pp.KILL_WAIT_SECONDS} s") in put
+    assert ('After a timeout or no exit seen, first make sure that run has ended: run '
+            '`PP stop --root <root> --started "$(date +%s)"`') in put
+    assert ("While `write-entries` or `config` runs, it holds a lock on the plumb root (a "
+            "`.plumb-publish.<PID>.<id>.lock` file there), and the OS lets go of it when the run ends, however it ends.") in put
+    assert (f"`stop` sends SIGTERM to any run that holds the lock, waits up to {pp.TERM_WAIT_SECONDS} s, then sends "
+            f"SIGKILL and waits up to {pp.KILL_WAIT_SECONDS} s") in put
     assert "`stop`'s exit 0 means your run has ended; any other exit, or no exit seen, means it won't end." in put
     assert "A Publish in another worktree or repo holds its own plumb root's lock, so `stop` never touches it." in put
     assert "Never look for the run with `ps`, `pgrep` or `lsof`, and never stop a process yourself" in put
@@ -1139,9 +1260,17 @@ def test_the_skill_states_the_clean_up_rule() -> None:
     # fb3e42f #2, #4: a failed second config deletes the staging file and goes back into the fix-and-rerun loop
     second = commit[commit.index("When the user says the cause is fixed"):].split("\n\n", 1)[0]
     assert "if it won't end, delete nothing" in second
-    assert ("On a non-zero exit, or once a timed-out run has ended, delete any `.<file>.plumb-publish` in the plumb root"
-            in second)
+    assert ("On any other non-zero exit, or once a timed-out run has ended, delete any `.<file>.plumb-publish` in the "
+            "plumb root" in second)
     assert "Ask the user to fix what made it fail and to tell you when they have, then run it again as above" in second
     assert "if they won't fix it in this session, give them the commands below" in second
     assert "If the user won't fix the cause in this session, after a failed commit or a failed `config`, give them" in commit
     assert "which hold the configs as they were before it ran, and stop." not in skill
+    # the review of f6b40f2 #4 (Juval, 2026-12-30): exit 4 is never a put back, a delete or a stop
+    held = skill[skill.index("   Exit 4 from `write-entries` or `config`"):].split("\n\n", 1)[0]
+    for words in ("comes with a `held:` line", "this run wrote nothing and printed no `backup:` line",
+                  "Don't put back, don't delete any `.<file>.plumb-publish`, and don't run `stop`",
+                  "When they do, run the same command again; exit 4 again means it hasn't."):
+        assert words in held
+    assert "On exit 4, see the `held:` paragraph below." in step5
+    assert "exit 4 means another Publish run holds the plumb root and this one wrote nothing" in commit
