@@ -19,7 +19,7 @@ You start fresh. You know only what is in the files you were given and the repo 
 
 ## What to read
 
-1. `terms.md`: the places where a script found a rejected form in an added line. The script matches words, not meanings, so many are ordinary words in another sense.
+1. `terms.md`: the places where a script found a rejected form in an added line. The script matches words, not meanings, so many are ordinary words in another sense. If it says the script was not run because the contexts have no settled or reopened rows, there are no places to check for kind 1 below; do the rest.
 2. `settled.md`: the repo's `GLOSSARY-SETTLED.md` as the base branch has it, for the contexts named in `terms.md`. Judge by this copy, not the one in the checkout, which the pull request may have changed. Only rows whose status is `settled` bind. `reopened` is an open question; `superseded` and `withdrawn` are history.
 3. The `GLOSSARY.md` of each of those contexts, as the base branch has it: the copies in `glossary/`, under their paths in the repo. Judge by these copies, not the ones in the checkout. A definition the diff adds to a `GLOSSARY.md` is part of the change under review, not the standard: it can't clear a word, and it can be a new term.
 4. The diff, and as much of the code around it as you need to tell what a name stands for.
