@@ -968,3 +968,26 @@ def test_the_skill_states_the_clean_up_rule() -> None:
         assert words in commit
     assert "with the same Bash timeout" not in skill
     assert "Tell them to fix what made the commit fail, then run" not in skill
+    # the review of fb3e42f #1: a stop needs its own scope rule; a command line alone never makes a process ours
+    assert ("a process whose command line runs `plumb_publish.py` with exactly the subcommand and arguments you gave it, "
+            "and whose working directory is this repo's root") in put
+    assert "so a command line alone never makes a process yours" in put
+    assert "If a match's working directory can't be read, don't stop it" in put
+    assert "look for a running `plumb_publish.py` with that run's subcommand and `--root`" not in skill
+    # Rich (2026-12-30), checked with `ps` and `lsof` on macOS: a run is two processes; the Bash tool's shell matches too
+    assert "Your run is two processes, `uv run` and the Python it starts, and both match: stop both." in put
+    assert ("The shell your Bash tool ran the command in has that command line in its own arguments and the same "
+            "working directory; it is not your run, so never stop it.") in put
+    # fb3e42f #3: a run that won't end: the document and the map weren't put back; don't Publish again
+    assert "the document and the map were not put back and hold this revision's Publish" in put
+    assert "not to run Publish again until that run has ended and every file is put back" in put
+    assert "If it won't end, don't put back: name every backup's path (Clean up) and stop." not in skill
+    # fb3e42f #2, #4: a failed second config deletes the staging file and goes back into the fix-and-rerun loop
+    second = commit[commit.index("When the user says the cause is fixed"):].split("\n\n", 1)[0]
+    assert "if it won't end, delete nothing" in second
+    assert ("On a non-zero exit, or once a timed-out run has ended, delete any `.<file>.plumb-publish` in the plumb root"
+            in second)
+    assert "Ask the user to fix what made it fail and to tell you when they have, then run it again as above" in second
+    assert "if they won't fix it in this session, give them the commands below" in second
+    assert "If the user won't fix the cause in this session, after a failed commit or a failed `config`, give them" in commit
+    assert "which hold the configs as they were before it ran, and stop." not in skill
