@@ -584,8 +584,8 @@ def test_config_prints_a_backup_of_each_config_before_plumb_runs(tmp_path: Path,
 
 def test_config_timeout_is_shorter_than_the_skills_bash_timeout() -> None:
     skill = (SCRIPT.parent.parent / "skills" / "wayfinder" / "SKILL.md").read_text(encoding="utf-8")
-    bash_ms = int(re.search(r"Bash timeout of (\d+) ms", skill).group(1))
-    assert pp.PLUMB_TIMEOUT_SECONDS * 1000 < bash_ms
+    found = [int(ms) for ms in re.findall(r"Bash timeout of (\d+) ms", skill)]
+    assert len(found) == 3 and all(pp.PLUMB_TIMEOUT_SECONDS * 1000 < ms for ms in found)
 
 
 def test_run_clean_timeout_survives_a_cleanup_error(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -937,21 +937,34 @@ def test_the_skill_states_the_clean_up_rule() -> None:
     assert clean.endswith(rule) and clean.count("When you name a backup's path") == 1
     assert "Each backup is in the OS temp directory" not in skill
     # review 6 #1: a commit that fails after a clean exit 0 (a pre-commit hook) still keeps and names every backup
-    assert "On a clean exit 0, whether or not the commit succeeds, keep every backup and name each path" in clean
+    assert "On a clean exit 0, whether or not step 6's commit succeeds, keep every backup and name each path" in clean
     assert "After the commit on a clean exit 0" not in skill
-    commit = skill[skill.index("   On a clean exit 0, commit the layout"):].split("\n\n", 1)[0]
-    assert "If the commit fails (a pre-commit hook, for example), don't put back" in commit
+    # T2-D57 (3), the review of f30744d, Juval (2026-12-30): the commit is its own step; step 5 ends at config's exit 0
+    step5 = skill[skill.index("5. If the plumb root has"):skill.index("\n6. If step 5 ran, commit")]
+    commit = skill[skill.index("6. If step 5 ran, commit"):skill.index("\n7. Tell the user")]
+    assert step5.rstrip().endswith("On `config`'s clean exit 0, step 5 is done: go on to step 6.")
+    assert "On a clean exit 0, commit the layout" not in skill
+    assert "If the commit fails (a pre-commit hook, for example)" in commit and "only the commit is missing" in commit
     assert "keep every backup and name each path (Clean up)" in commit
-    # the review of 35aaf03, Juval (2026-12-30): Put back owns its whole trigger list; a failed commit isn't one
     assert "a put back applies only to a `config` exit" not in skill
     put = skill[skill.index("   **Put back**:"):].split("\n\n", 1)[0]
-    # the review of b9fe386, Juval (2026-12-30): one trigger form for both; a fixed recovery after a failed commit
-    assert "Do it on anything from `write-entries` or `config` but a clean exit 0" in put
-    assert "not a failed commit, and nothing after one" in put
-    assert "If it doesn't exit 0 (a non-zero exit, a timeout, no exit seen), report its message" in skill
+    assert "Do it in step 5, on anything from `write-entries` or `config` but a clean exit 0" in put
+    assert "Nothing else calls for a put back: step 6 never puts back." in put
+    assert "nothing after one" not in skill and "don't put back" not in commit
+    # T2-D57 (4), Rich (2026-12-30): a put back also deletes a temporary file a stopped run left in the plumb root
+    assert "delete every file whose backup is `absent` and delete any `.<file>.plumb-publish` in the plumb root" in put
+    # f30744d #4: write-entries has a timeout; a put back waits for the run to end
+    assert "with step 1's answers file and a Bash timeout of 600000 ms" in step5
+    assert "After a timeout or no exit seen, first make sure that run has ended" in put
+    assert "If it won't end, don't put back" in put
+    assert "If it doesn't exit 0 (a non-zero exit, a timeout, no exit seen), report its message" in step5
     assert "If it exits non-zero, report its message, do put back" not in skill
-    for words in ("only the commit is missing", "not to run Publish again",
+    # f30744d #1-#3: the agent runs the second config; a config-rewriting hook loops; the user's way out
+    for words in ("not to run Publish again", "run `PP config --sha <SHA> --root <root>` yourself",
+                  "make sure the run has ended as Put back says", "have that hook skip both configs",
+                  "never skip a hook on your own", "with every value filled in",
                   "a hook that changes the layout, the document, the map or either config after that `config` makes "
-                  "it fail", "run `PP config --sha <SHA> --root <root>` again",
-                  "If that `config` doesn't exit 0, don't put back"):
+                  "`config-check` fail"):
         assert words in commit
+    assert "with the same Bash timeout" not in skill
+    assert "Tell them to fix what made the commit fail, then run" not in skill
