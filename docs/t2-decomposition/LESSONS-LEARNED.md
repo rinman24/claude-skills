@@ -825,3 +825,7 @@ design-to-board (`docs/design-to-board/LESSONS-LEARNED.md`) still apply.
   new ID, and keep IDs out of commit bodies in another repo until the ledger merges.
 - **`git grep -E` does not take `\b`.** It matched nothing and looked like "no
   hits". Use `grep -E` or Python for word boundaries.
+- **Name the unit's edge when the work runs past it.** This session took two
+  more review rounds at Rich's request (in scope as asked), then offered the
+  `v0.4.0` probe and the release note, which belong to no session. Offer the next
+  unit as a handoff, not as more work in this one.
