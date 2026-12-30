@@ -873,3 +873,37 @@ design-to-board (`docs/design-to-board/LESSONS-LEARNED.md`) still apply.
   and stop a running script with that subcommand and `--root`" read fine
   alone; the review saw that `--root .` matches every worktree. When text
   tells the agent to stop a process, say how it knows the process is its own.
+
+## T2-plumb-rq-r8 (2026-12-29)
+
+- **Check the remote head before each push: the PR can merge under you.** Rich
+  merged plumb #7 mid-session and deleted its branch; the pre-push tree check
+  stopped the loop with nothing pushed. Then a new PR from main.
+- **The branches API 404s on a deleted branch, not on the slash.** Read the head
+  with `git/ref/heads/<branch>`, and treat a 404 as "the branch is gone".
+- **A probe control can disprove an earlier "no change".** Review 7's F6 was
+  ruled false from one file-name probe; a folder-name control (`v1.2/`) in this
+  round showed half of it was true. Probe every case a finding names.
+- **Hand the build to a subagent with a full spec when your context is near the
+  budget, then re-run the probes yourself.** Its report is a claim; the probes
+  on its head are the check.
+- **`rm -rf $VAR/...` is refused by the safety check.** Use `mktemp -d` for each
+  export, or `"${X:?}"`.
+- **Review the whole release, not only the last PR.** A combined `v0.4.0..head`
+  review (a local clone with `git merge --squash`, `/code-review high <path>`)
+  found a silent pass (C3) that eight per-round reviews missed.
+- **A review's proposed fix can undo an earlier ruling.** C3's fix would have put
+  the identifier test into the verdict and refused `price-rules.py`. Check each
+  proposed fix against the earlier rulings' probes (f1e) before building.
+- **Read a board answer's facts against your probes.** Eric's test row for f1e was
+  wrong (it is not refused); the term still held. Note it in the session file.
+- **Check decision IDs again just before you commit, not only at the start.** An
+  open PR (#96) took T2-D55 to T2-D57 while this session used the same IDs; the
+  IDs were already in plumb's pushed commit bodies. Re-check open PRs before each
+  new ID, and keep IDs out of commit bodies in another repo until the ledger merges.
+- **`git grep -E` does not take `\b`.** It matched nothing and looked like "no
+  hits". Use `grep -E` or Python for word boundaries.
+- **Name the unit's edge when the work runs past it.** This session took two
+  more review rounds at Rich's request (in scope as asked), then offered the
+  `v0.4.0` probe and the release note, which belong to no session. Offer the next
+  unit as a handoff, not as more work in this one.
