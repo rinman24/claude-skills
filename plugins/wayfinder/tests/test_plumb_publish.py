@@ -4,6 +4,7 @@ Needs the script's PEP 723 requirements; without them this module is skipped, so
 and test_plumb_publish_requirements.py fails with the full-run command (review 4 #2).
 """
 
+import contextlib
 import json
 import os
 import re
@@ -603,6 +604,154 @@ def test_run_clean_timeout_survives_a_cleanup_error(monkeypatch: pytest.MonkeyPa
         pp.run_clean([sys.executable, "-c", "import time; time.sleep(30)"], timeout=0.5)
 
 
+HOLDER = """
+import signal, subprocess, sys, time
+sys.path.insert(0, {scripts!r})
+import plumb_publish as pp
+from pathlib import Path
+signal.signal(signal.SIGTERM, signal.SIG_IGN if {ignore_term} else pp._stop)
+with pp.holding(Path({root!r})):
+    child = subprocess.Popen(["sleep", "30"])
+    print(child.pid, flush=True)
+    time.sleep(60)
+"""
+
+
+def hold(root: Path, ignore_term: bool = False) -> tuple[subprocess.Popen[str], int]:
+    code = HOLDER.format(scripts=str(SCRIPT.parent), root=str(root), ignore_term=ignore_term)
+    run = subprocess.Popen([sys.executable, "-c", code], stdout=subprocess.PIPE, text=True)
+    assert run.stdout is not None
+    return run, int(run.stdout.readline())
+
+
+def end(run: subprocess.Popen[str], grandchild: int) -> None:
+    run.kill()
+    run.wait()
+    with contextlib.suppress(ProcessLookupError):
+        os.kill(grandchild, signal.SIGKILL)
+
+
+def test_stop_with_no_run_ends_at_once(tmp_path: Path) -> None:
+    pp.stop(tmp_path)
+    assert not (tmp_path / pp.LOCK).exists()
+
+
+def test_stop_ends_the_run_that_holds_the_lock(tmp_path: Path) -> None:
+    run, grandchild = hold(tmp_path)
+    try:
+        pp.stop(tmp_path)
+        run.wait(timeout=5)
+        assert not (tmp_path / pp.LOCK).exists()
+    finally:
+        end(run, grandchild)
+
+
+def test_a_sigkilled_run_lets_go_of_the_lock_and_its_child_never_held_it(tmp_path: Path) -> None:
+    """The property the design rests on (Juval, 2026-12-30): the OS releases the lock however the run ends, and the
+    run's child (plumb) doesn't inherit it."""
+    run, grandchild = hold(tmp_path)
+    try:
+        run.kill()
+        run.wait()
+        assert (tmp_path / pp.LOCK).exists()
+        start = time.monotonic()
+        pp.stop(tmp_path)
+        assert time.monotonic() - start < 1 and not (tmp_path / pp.LOCK).exists()
+    finally:
+        end(run, grandchild)
+
+
+def test_stop_kills_a_run_that_ignores_sigterm(tmp_path: Path) -> None:
+    run, grandchild = hold(tmp_path, ignore_term=True)
+    try:
+        pp.stop(tmp_path, term_wait=0.5, kill_wait=5)
+        assert run.wait(timeout=5) == -signal.SIGKILL
+    finally:
+        end(run, grandchild)
+
+
+def test_stop_fails_when_the_run_wont_end(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    run, grandchild = hold(tmp_path)
+    monkeypatch.setattr(pp, "_signal", lambda pid, number: None)
+    try:
+        with pytest.raises(pp.Failure, match="still holds"):
+            pp.stop(tmp_path, term_wait=0.2, kill_wait=0.2)
+    finally:
+        end(run, grandchild)
+
+
+def test_stop_never_touches_another_roots_run(tmp_path: Path) -> None:
+    """The review of fb3e42f #1 and d06b607 #1: ownership by construction, not by matching a command line."""
+    a, b = tmp_path / "a", tmp_path / "b"
+    a.mkdir()
+    b.mkdir()
+    run, grandchild = hold(a)
+    try:
+        pp.stop(b)
+        assert run.poll() is None
+    finally:
+        end(run, grandchild)
+
+
+def test_a_second_run_on_the_same_root_is_refused_before_any_backup(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    run, grandchild = hold(tmp_path)
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "answers.json").write_text("{}", encoding="utf-8")
+    try:
+        assert pp.main(["config", "--sha", "a" * 40, "--root", "."]) == pp.EXIT_FAIL
+        assert pp.main(["write-entries", "--root", ".", "--document", "d.md", "--answers", "answers.json"]) == pp.EXIT_FAIL
+        out = capsys.readouterr()
+        assert "another Publish run" in out.err and pp.BACKUP not in out.out
+    finally:
+        end(run, grandchild)
+
+
+def test_stop_waits_longer_than_a_stopped_run_takes_to_end() -> None:
+    """d06b607 #2: run_clean's own shutdown (terminate, then kill after its grace) must fit inside stop's SIGTERM wait."""
+    assert pp.TERM_WAIT_SECONDS > 2 * pp.CHILD_GRACE_SECONDS
+
+
+def test_stop_exits_0_from_the_command_line(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.chdir(tmp_path)
+    assert pp.main(["stop", "--root", "."]) == pp.EXIT_PASS
+
+
+# T2-D61 (2), branch B: the Bash tool doesn't stop a command on its timeout, so a run started late refuses to write
+
+
+def test_start_budget_is_shorter_than_each_bash_timeout_in_the_skill() -> None:
+    skill = (SCRIPT.parent.parent / "skills" / "wayfinder" / "SKILL.md").read_text(encoding="utf-8")
+    found = [int(ms) for ms in re.findall(r"Bash timeout of (\d+) ms", skill)]
+    assert len(found) == 3 and all(pp.START_BUDGET_SECONDS * 1000 < ms for ms in found)
+
+
+def test_a_run_started_past_the_budget_exits_1_before_any_backup(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / pp.LAYOUT).write_text("", encoding="utf-8")
+    (tmp_path / "answers.json").write_text("{}", encoding="utf-8")
+    late = str(int(time.time()) - 600)
+    assert pp.main(["config", "--sha", "a" * 40, "--root", ".", "--started", late]) == pp.EXIT_FAIL
+    assert pp.main(["write-entries", "--root", ".", "--document", "d.md", "--answers", "answers.json",
+                    "--started", late]) == pp.EXIT_FAIL
+    out = capsys.readouterr()
+    assert out.err.count(f"{pp.START_BUDGET_SECONDS} s") == 2 and pp.BACKUP not in out.out
+    assert not (tmp_path / pp.LOCK).exists()
+
+
+def test_the_skill_gives_every_agent_run_a_start_time() -> None:
+    skill = (SCRIPT.parent.parent / "skills" / "wayfinder" / "SKILL.md").read_text(encoding="utf-8")
+    put = skill[skill.index("   **Put back**:"):].split("\n\n", 1)[0]
+    assert (f"Each run you start is given `--started \"$(date +%s)\"` and refuses to begin writing more than "
+            f"{pp.START_BUDGET_SECONDS} s after it, so a run that hadn't taken the lock when `stop` exits 0 never "
+            "writes.") in put
+    started = '--started "$(date +%s)"'
+    assert f"`PP write-entries --root <root> --document <document> --answers <file> {started}`" in skill
+    assert skill.count(f"`PP config --sha <SHA> --root <root> {started}`") == 2
+    assert f"config --sha <SHA> --root <root>`, then the `git add`" in skill  # the user's command has none
+
+
 def plumb_target(tmp_path: Path) -> Path:
     root, _ = target(tmp_path)
     put(root, "docs/design/a.md", "# a\n")
@@ -960,7 +1109,7 @@ def test_the_skill_states_the_clean_up_rule() -> None:
     assert "If it doesn't exit 0 (a non-zero exit, a timeout, no exit seen), report its message" in step5
     assert "If it exits non-zero, report its message, do put back" not in skill
     # f30744d #1-#3: the agent runs the second config; a config-rewriting hook loops; the user's way out
-    for words in ("not to run Publish again", "run `PP config --sha <SHA> --root <root>` yourself",
+    for words in ("not to run Publish again", "run `PP config --sha <SHA> --root <root> --started \"$(date +%s)\"` yourself",
                   "make sure the run has ended as Put back says", "have that hook skip both configs",
                   "never skip a hook on your own", "with every value filled in",
                   "a hook that changes the layout, the document, the map or either config after that `config` makes "
@@ -968,16 +1117,21 @@ def test_the_skill_states_the_clean_up_rule() -> None:
         assert words in commit
     assert "with the same Bash timeout" not in skill
     assert "Tell them to fix what made the commit fail, then run" not in skill
-    # the review of fb3e42f #1: a stop needs its own scope rule; a command line alone never makes a process ours
-    assert ("a process whose command line runs `plumb_publish.py` with exactly the subcommand and arguments you gave it, "
-            "and whose working directory is this repo's root") in put
-    assert "so a command line alone never makes a process yours" in put
-    assert "If a match's working directory can't be read, don't stop it" in put
+    # the review of d06b607 #1-#3 (Juval, 2026-12-30): the script's lock, not a process listing, says the run has ended
+    assert "After a timeout or no exit seen, first make sure that run has ended: run `PP stop --root <root>`." in put
+    assert ("While `write-entries` or `config` runs, it holds a lock on the plumb root (`.plumb-publish.lock` there), and "
+            "the OS lets go of it when the run ends, however it ends.") in put
+    assert f"`.{pp.LOCK.lstrip('.')}` there" in put
+    assert (f"sends SIGTERM to the run that holds it, waits up to {pp.TERM_WAIT_SECONDS} s, then sends SIGKILL and waits "
+            f"up to {pp.KILL_WAIT_SECONDS} s") in put
+    assert "`stop`'s exit 0 means your run has ended; any other exit, or no exit seen, means it won't end." in put
+    assert "A Publish in another worktree or repo holds its own plumb root's lock, so `stop` never touches it." in put
+    assert "Never look for the run with `ps`, `pgrep` or `lsof`, and never stop a process yourself" in put
+    for retired in ("a process whose command line runs `plumb_publish.py`", "so a command line alone never makes a process yours",
+                    "If a match's working directory can't be read", "Your run is two processes",
+                    "The shell your Bash tool ran the command in", "Stop your run if it is there, and look again"):
+        assert retired not in skill
     assert "look for a running `plumb_publish.py` with that run's subcommand and `--root`" not in skill
-    # Rich (2026-12-30), checked with `ps` and `lsof` on macOS: a run is two processes; the Bash tool's shell matches too
-    assert "Your run is two processes, `uv run` and the Python it starts, and both match: stop both." in put
-    assert ("The shell your Bash tool ran the command in has that command line in its own arguments and the same "
-            "working directory; it is not your run, so never stop it.") in put
     # fb3e42f #3: a run that won't end: the document and the map weren't put back; don't Publish again
     assert "the document and the map were not put back and hold this revision's Publish" in put
     assert "not to run Publish again until that run has ended and every file is put back" in put

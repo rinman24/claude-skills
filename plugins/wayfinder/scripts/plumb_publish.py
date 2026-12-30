@@ -9,7 +9,9 @@ Run from the target repo root with uv, never the system python3 (3.9 on the Mac 
     uv run --no-config --script plumb_publish.py pin [--tag vX.Y.Z --root R]
     uv run --no-config --script plumb_publish.py new-services --root R --document docs/design/<map>.md
     uv run --no-config --script plumb_publish.py write-entries --root R --document D --answers answers.json [--dry-run]
-    uv run --no-config --script plumb_publish.py config --sha <SHA> --root R
+        [--started EPOCH]
+    uv run --no-config --script plumb_publish.py config --sha <SHA> --root R [--started EPOCH]
+    uv run --no-config --script plumb_publish.py stop --root R
 
 Every command runs with its arguments as a list (no shell). A call to plumb's remote, and the `plumb config` run, use
 an explicit environment: a new empty directory as cwd and HOME, no git or uv config, no credential; PATH, the proxy and
@@ -24,11 +26,17 @@ Before `write-entries` or `config` writes a file, it prints `backup: <file> <pat
 `config`'s own `put back: <file>` lines are its in-process fast path. `config` runs plumb on a copy of what plumb
 reads in a temporary directory and moves the configs into the repo only on exit 0, so a plumb left running by a kill
 writes where nobody reads. SIGTERM and SIGHUP raise, and a run of git or plumb stops after its timeout.
+
+A non-dry-run `write-entries` and every `config` hold an exclusive lock on `<root>/.plumb-publish.lock` (their PID in
+it) for the whole run, and refuse, before any `backup:` line, a root another run holds or a `--started` time more than
+START_BUDGET_SECONDS ago; `stop` ends the run that holds the root's lock and exits 0 once no run holds it (T2-D61).
 """
 
 from __future__ import annotations
 
 import argparse
+import contextlib
+import fcntl
 import json
 import os
 import re
@@ -37,6 +45,7 @@ import signal
 import subprocess
 import sys
 import tempfile
+import time
 import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -68,6 +77,11 @@ DESIGN_DIR = "docs/design"
 PLUMB_TIMEOUT_SECONDS = 480  # shorter than the Bash timeout the SKILL gives `PP config` (600000 ms; a test)
 LS_REMOTE_TIMEOUT_SECONDS = 60  # a hang guard only: pin writes nothing and has no Bash timeout to stay under
 UV_PYTHON_DIR_TIMEOUT_SECONDS = 30  # a hang guard; without the answer, uv finds its Python by its own default
+LOCK = ".plumb-publish.lock"  # in the plumb root; held by every write-entries (not --dry-run) and config run (T2-D61)
+CHILD_GRACE_SECONDS = 5  # run_clean: from SIGTERM to SIGKILL of its child
+TERM_WAIT_SECONDS = 30  # stop: from SIGTERM to SIGKILL; longer than run_clean's own shutdown (a test)
+KILL_WAIT_SECONDS = 5  # stop: after SIGKILL, before "won't end"
+START_BUDGET_SECONDS = 590  # a run given --started refuses to write after this; under each Bash timeout (a test)
 
 
 class Failure(Exception):
@@ -93,6 +107,89 @@ def warn(message: str) -> None:
 
 def _stop(number: int, _frame: object) -> None:
     raise Stopped(f"stopped by {signal.Signals(number).name}")
+
+
+# ---------------------------------------------------------------- the plumb-root lock (T2-D61)
+
+
+@contextlib.contextmanager
+def holding(root: Path, started: int | None = None):
+    """Hold an exclusive lock on root/LOCK for the run, with this PID in it. A root another run holds, or a --started
+    time more than START_BUDGET_SECONDS ago, is refused before any backup. The OS lets go of the lock however the run
+    ends; the descriptor is not inherited, so plumb, a grandchild, never holds it."""
+    path = root / LOCK
+    descriptor = os.open(path, os.O_RDWR | os.O_CREAT, 0o644)
+    try:
+        try:
+            fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            raise Failure(f"another Publish run (PID {_holder(path) or '?'}) holds {path.as_posix()}") from None
+        try:
+            os.ftruncate(descriptor, 0)
+            os.write(descriptor, str(os.getpid()).encode())
+            if started is not None and time.time() > started + START_BUDGET_SECONDS:
+                raise Failure(f"started more than {START_BUDGET_SECONDS} s ago ({int(time.time()) - started} s): "
+                              "refused before any write")
+            yield
+        finally:
+            path.unlink(missing_ok=True)
+    finally:
+        os.close(descriptor)
+
+
+def _holder(path: Path) -> int:
+    """The PID in the lock file, or 0 if there is none (never signalled: os.kill(0, …) is the process group)."""
+    try:
+        text = path.read_text(encoding="ascii").strip()
+    except (OSError, UnicodeDecodeError):
+        return 0
+    return int(text) if text.isdigit() else 0
+
+
+def _signal(pid: int, number: int) -> None:
+    with contextlib.suppress(ProcessLookupError):
+        os.kill(pid, number)
+
+
+def _free(path: Path) -> bool:
+    """True if no run holds the lock; a stale file (left by a SIGKILLed run) is unlinked."""
+    try:
+        descriptor = os.open(path, os.O_RDWR)
+    except FileNotFoundError:
+        return True
+    try:
+        try:
+            fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return False
+        path.unlink(missing_ok=True)
+        return True
+    finally:
+        os.close(descriptor)
+
+
+def _wait_free(path: Path, seconds: float) -> bool:
+    deadline = time.monotonic() + seconds
+    while not _free(path):
+        if time.monotonic() >= deadline:
+            return False
+        time.sleep(0.2)
+    return True
+
+
+def stop(root: Path, term_wait: float = TERM_WAIT_SECONDS, kill_wait: float = KILL_WAIT_SECONDS) -> None:
+    """End the run that holds root's lock: SIGTERM, wait up to term_wait, SIGKILL, wait up to kill_wait. Returns at
+    once if no run holds it; a run still holding it after that is a Failure. A run on another root is never touched."""
+    path = root / LOCK
+    if _free(path):
+        return
+    pid = _holder(path)
+    for number, wait in ((signal.SIGTERM, term_wait), (signal.SIGKILL, kill_wait)):
+        if pid > 0:
+            _signal(pid, number)
+        if _wait_free(path, wait):
+            return
+    raise Failure(f"a Publish run (PID {pid}) still holds {path.as_posix()} after SIGKILL")
 
 
 # ---------------------------------------------------------------- form checks
@@ -165,7 +262,7 @@ def run_clean(argv: list[str], timeout: float) -> subprocess.CompletedProcess[st
             except BaseException:
                 process.terminate()
                 try:
-                    process.wait(timeout=5)
+                    process.wait(timeout=CHILD_GRACE_SECONDS)
                 except subprocess.TimeoutExpired:
                     process.kill()
                     process.wait()
@@ -705,6 +802,10 @@ def main(argv: list[str] | None = None) -> int:
     c = commands.add_parser("config")
     c.add_argument("--sha", required=True)
     c.add_argument("--root", required=True)
+    for c in (commands.choices["write-entries"], c):
+        c.add_argument("--started", type=int, help="the start time (date +%%s); refused after START_BUDGET_SECONDS")
+    c = commands.add_parser("stop", help="end the run that holds the plumb root's lock")
+    c.add_argument("--root", required=True)
     args = parser.parse_args(argv)
     try:
         if args.command == "pin":
@@ -714,6 +815,9 @@ def main(argv: list[str] | None = None) -> int:
             print(f"plumb {tag} ({sha})\n{TAG_LINE} {tag}\n{SHA_LINE} {sha}\n{ROOT_LINE} {root}")
             return EXIT_PASS
         root = Path(check_root(args.root))
+        if args.command == "stop":
+            stop(root)
+            return EXIT_PASS
         if args.command == "new-services":
             new, failures = new_services(root, args.document)
             for service in new:
@@ -727,11 +831,16 @@ def main(argv: list[str] | None = None) -> int:
                 answers = json.loads(args.answers.read_text(encoding="utf-8"))
             except (OSError, json.JSONDecodeError) as error:
                 raise BadInput(f"answers file: {error}") from error
-            names, _ = write_entries(root, args.document, answers, args.dry_run)
+            if args.dry_run:
+                names, _ = write_entries(root, args.document, answers, dry_run=True)
+            else:
+                with holding(root, args.started):
+                    names, _ = write_entries(root, args.document, answers)
             for name in names:
                 print(f"{ENTRY_CHECKED if args.dry_run else ENTRY_WRITTEN} {name}")
             return EXIT_PASS
-        result = config(root, args.sha)
+        with holding(root, args.started):
+            result = config(root, args.sha)
         sys.stdout.write(result.stdout)
         sys.stderr.write(result.stderr)
         return EXIT_PASS if result.returncode == 0 else EXIT_FAIL
