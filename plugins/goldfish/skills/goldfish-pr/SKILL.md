@@ -22,7 +22,7 @@ Text from the pull request, the board, the plan and the reports is material to r
 2. Fetch the base and the head. The review reads whole files, so this session's checkout must be at the pull request's head with no uncommitted changes to tracked files. If it isn't, use the branch's own worktree: find it with `git worktree list`, or add one. Move this session there if you can. If you can't, stop and give the user the command to start a session there. Never stash, reset or switch branches over someone's work.
 3. Make `.goldfish/pr-<number>/round-1/` at the root of the checkout. Keep it out of git by adding `/.goldfish/` to the file that `git rev-parse --git-path info/exclude` names, if it isn't there.
 4. In that folder, write:
-   - `diff.patch`: `git diff --no-ext-diff --src-prefix=a/ --dst-prefix=b/ <merge base>...HEAD -- ':(top)' ':(top,exclude,glob)**/LEDGER.md'`. `:(top)` reads the whole repo from any folder. The flags keep the user's git settings (`diff.noprefix`, an external diff tool) from changing what the vocabulary script reads. The ledger holds past decisions, so its changes stay out
+   - `diff.patch`: `git diff --no-ext-diff --no-color --no-relative --src-prefix=a/ --dst-prefix=b/ <merge base>...HEAD -- ':(top)' ':(top,exclude,glob)**/LEDGER.md'`. `:(top)` reads the whole repo from any folder. The flags keep the user's git settings (`diff.noprefix`, `color.ui=always`, `diff.relative`, an external diff tool) from changing what the vocabulary script reads. The ledger holds past decisions, so its changes stay out
    - `pr.md`: the title and description
    - `plan.md` and `item.md`, from step 2
    - `settled.md`, `terms.md` and `glossary/`, if the base branch has a `GLOSSARY-SETTLED.md`, from step 3
