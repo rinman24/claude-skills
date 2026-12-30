@@ -907,3 +907,16 @@ design-to-board (`docs/design-to-board/LESSONS-LEARNED.md`) still apply.
   more review rounds at Rich's request (in scope as asked), then offered the
   `v0.4.0` probe and the release note, which belong to no session. Offer the next
   unit as a handoff, not as more work in this one.
+
+## 2026-12-30 · T2-pub-3 (the split's review fixes)
+
+- **When prose must act on the process table, move it into a script verb.**
+  Four reviews in a row each added one exemption to "find and stop your run"
+  (other worktrees, `uv`'s parent, the Bash tool's shell, the lookup's own
+  shell). How a process looks depends on the OS and on a tool's shell
+  wrapping, which the SKILL can't control. A lock the run holds makes
+  ownership true by construction (T2-D61).
+- **Check an advisor's blocking question yourself when it costs one command.**
+  `sleep` under a 5000 ms Bash timeout answered "does the tool stop it?" (no:
+  it moves it to the background) in seconds, and chose Juval's branch for
+  Rich. Report what was checked, on which OS, and what wasn't (Linux).
