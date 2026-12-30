@@ -364,6 +364,24 @@ def test_term_that_reads_as_another_rows_rejected_form_collides(make_settled: Ca
     assert 'collision: "Edge rule" and "Edge-rule (rejected)" both read "edge rule"' in lines
 
 
+def test_rejected_form_that_reads_as_its_term_in_a_split_name_collides(make_settled: Callable[..., Path]) -> None:
+    path = make_settled(("GitHub", "Git hub", "Svc", "settled"))
+
+    lines, code = run("Svc", path, [], engines=("GitHubSyncEngine",))
+
+    assert code == EXIT_FAIL
+    assert 'collision: "GitHub" and "Git hub (rejected)" both read "git hub"' in lines
+
+
+def test_terms_that_read_the_same_only_in_a_split_name_collide(make_settled: Callable[..., Path]) -> None:
+    path = make_settled(("GitHub", "", "Svc", "settled"), ("Git hub", "", "Svc", "settled"))
+
+    lines, code = run("Svc", path, [])
+
+    assert code == EXIT_FAIL
+    assert 'collision: "GitHub" and "Git hub" both read "git hub"' in lines
+
+
 def test_distinction_row_terms_do_not_collide(make_settled: Callable[..., Path]) -> None:
     path = make_settled(("Site, Campus", "", "Generation", "settled"), ("Site", "Location", "Generation", "settled"))
 

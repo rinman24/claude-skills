@@ -207,20 +207,29 @@ def find_hits(rows: list[Row], texts: list[Text], read: Callable[[str], str] = n
 
 
 def find_collisions(rows: list[Row]) -> list[Collision]:
-    """Two different Terms that read the same, or a Term that reads as a Rejected form (its own row's or another's)."""
+    """Two different Terms that read the same, or a Term that reads as a Rejected form (its own row's or another's).
+    Every reading counts (`_readings` with `words`, which includes the prose one): `GitHub` and `Git hub` both read
+    `git hub` in a name split into words, so a hit there could never tell the Term from the Rejected form."""
     terms: dict[str, str] = {}
     collisions = []
+    pairs: set[tuple[str, str]] = set()
+
+    def collide(first: str, second: str, reading: str) -> None:
+        if (first, second) not in pairs:
+            pairs.add((first, second))
+            collisions.append(Collision(first=first, second=second, reading=reading))
+
     for row in rows:
         for term in row.terms:
-            reading = normalize(term)
-            seen = terms.setdefault(reading, term)
-            if seen.casefold() != term.casefold():
-                collisions.append(Collision(first=seen, second=term, reading=reading))
+            for reading in sorted(_readings(term, words)):
+                seen = terms.setdefault(reading, term)
+                if seen.casefold() != term.casefold():
+                    collide(seen, term, reading)
     for row in rows:
         for form in row.rejected:
-            reading = normalize(form)
-            if reading in terms:
-                collisions.append(Collision(first=terms[reading], second=f"{form} (rejected)", reading=reading))
+            for reading in sorted(_readings(form, words)):
+                if reading in terms:
+                    collide(terms[reading], f"{form} (rejected)", reading)
     return collisions
 
 
