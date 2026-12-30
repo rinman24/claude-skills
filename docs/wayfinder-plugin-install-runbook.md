@@ -193,7 +193,8 @@ Steps 4, 6, 7 and 8's verdict need a second turn.
 
 `scripts/settled_terms_check.py` is shared: goldfish imports it through a
 symlink (`plugins/goldfish/scripts/settled_terms_check.py`), and installing
-goldfish copies it. The names goldfish uses are its `__all__`, and
+goldfish copies it (tested 2026-12-30: the plugin cache holds a real file, from a
+path and from GitHub). The names goldfish uses are its `__all__`, and
 `tests/test_shared_surface.py` pins them. When you change the script:
 
 - Run every plugin's tests, not only wayfinder's: `uvx pytest` at the repo

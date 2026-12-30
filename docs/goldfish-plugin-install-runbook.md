@@ -35,6 +35,17 @@ claude plugin marketplace update claude-skills
 claude plugin install goldfish@claude-skills --scope user
 ```
 
+The install copies the file the symlink points at, not the link (tested 2026-12-30, from
+a path and from GitHub). Check it loads; this prints the usage line, and `Can't load
+settled_terms_check.py` means the copy is missing:
+
+```bash
+python3 -B ~/.claude/plugins/cache/claude-skills/goldfish/*/scripts/rejected_forms_in_diff.py --help | head -1
+```
+
+Don't add `-I`: it drops the script's own folder from Python's path, so the import fails
+even when the copy is there.
+
 Start a new session afterwards. It needs `python3`, and `gh` signed in the way the repo
 allows, and uses `board-juval` if that agent is installed.
 
