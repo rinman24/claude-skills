@@ -246,7 +246,7 @@ the session that knows the project. It:
 - starts up to five **goldfish**: Bugs (the built-in `/code-review high`), Plan
   match (does it deliver the plan, and nothing extra?), Architecture (does it
   keep the approved services and layers, beyond what plumb's import checks
-  see?), Vocabulary (does it use the settled terms, with no rejected ones?) and
+  see?), Vocabulary (does it use the settled terms, with no rejected forms?) and
   Zoom out (is it too complicated, or does it already exist?);
 - sorts every finding as Already decided, Fix now, Later or Your call, using the
   repo's ledgers and ADRs and an admission rule;

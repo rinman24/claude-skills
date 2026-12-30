@@ -12,10 +12,10 @@ plugins/goldfish/
 ├── agents/
 │   ├── plan-match.md                # delivers the plan, and nothing extra?
 │   ├── architecture.md              # keeps the approved services and layers?
-│   ├── vocabulary.md                # settled terms, with no rejected ones?
+│   ├── vocabulary.md                # settled terms, with no rejected forms?
 │   └── zoom-out.md                  # too complicated, or already exists?
 ├── scripts/
-│   ├── rejected_terms_in_diff.py    # finds rejected terms in added lines, code names too
+│   ├── rejected_forms_in_diff.py    # finds rejected forms in added lines, code names too
 │   └── settled_terms_check.py       # symlink to wayfinder's: one reader for the settled file
 ├── tests/                           # pytest
 └── skills/goldfish-pr/SKILL.md      # collect, review, sort, fix, repeat

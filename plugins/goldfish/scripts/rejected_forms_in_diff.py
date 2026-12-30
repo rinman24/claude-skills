@@ -1,4 +1,4 @@
-"""Report every rejected term in the lines a diff adds, code names included, for the Vocabulary goldfish to judge.
+"""Report every rejected form in the lines a diff adds, code names included, for the Vocabulary goldfish to judge.
 
 The comparison and the reading of `GLOSSARY-SETTLED.md` are wayfinder's (`settled_terms_check.py`, a symlink here), so a
 form matches as it does at publish: whole words, last word singular or plural, and not inside a longer settled Term.
@@ -14,7 +14,7 @@ This script adds the reading of a diff:
 A hit is a place to look, not a finding: many rejected forms are ordinary words in another sense. A form split over two
 lines is not found, and neither is one inside a name with no word breaks at all (`githubclient`).
 
-    python3 -B rejected_terms_in_diff.py --diff diff.patch --settled GLOSSARY-SETTLED.md \
+    python3 -B rejected_forms_in_diff.py --diff diff.patch --settled GLOSSARY-SETTLED.md \
         --context "Service decomposition" [--context Wayfinder ...]
 
 Exit 0: no hits. Exit 1: hits. Exit 2: bad input (a missing file, a file that isn't a diff, a context no row carries),
@@ -195,7 +195,7 @@ def run(diff_path: Path, settled_path: Path, contexts: list[str]) -> tuple[list[
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Rejected terms in the lines a diff adds.")
+    parser = argparse.ArgumentParser(description="Rejected forms in the lines a diff adds.")
     parser.add_argument("--diff", required=True, type=Path, help="a unified diff, as git diff writes it")
     parser.add_argument("--settled", required=True, type=Path, help="path to GLOSSARY-SETTLED.md")
     parser.add_argument("--context", required=True, action="append", help="a context in that file (repeatable)")

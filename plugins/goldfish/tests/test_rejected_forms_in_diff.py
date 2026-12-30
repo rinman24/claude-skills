@@ -4,7 +4,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 import pytest
-from rejected_terms_in_diff import EXIT_BAD_INPUT, EXIT_FAIL, EXIT_PASS, added_lines, run
+from rejected_forms_in_diff import EXIT_BAD_INPUT, EXIT_FAIL, EXIT_PASS, added_lines, run
 
 # settled_path, make_diff
 # are provided by plugins/goldfish/tests/conftest.py
@@ -178,7 +178,7 @@ def test_file_that_is_not_a_diff_is_bad_input(settled_path: Path, tmp_path: Path
 def test_command_line_runs_with_the_shared_script_beside_it(
     settled_path: Path, make_diff: Callable[..., Path]
 ) -> None:
-    script = Path(__file__).resolve().parent.parent / "scripts" / "rejected_terms_in_diff.py"
+    script = Path(__file__).resolve().parent.parent / "scripts" / "rejected_forms_in_diff.py"
 
     result = subprocess.run(
         [shutil.which("python3") or "python3", "-B", str(script), "--diff", str(make_diff("a slice")),
@@ -197,12 +197,12 @@ def test_shared_script_that_will_not_load_is_not_read_as_hits(
 ) -> None:
     scripts = tmp_path / "scripts"
     scripts.mkdir()
-    shutil.copy(Path(__file__).resolve().parent.parent / "scripts" / "rejected_terms_in_diff.py", scripts)
+    shutil.copy(Path(__file__).resolve().parent.parent / "scripts" / "rejected_forms_in_diff.py", scripts)
     # The symlink as a checkout without symlinks writes it: a text file holding the target.
     (scripts / "settled_terms_check.py").write_text("../../wayfinder/scripts/settled_terms_check.py\n", encoding="utf-8")
 
     result = subprocess.run(
-        [shutil.which("python3") or "python3", "-B", str(scripts / "rejected_terms_in_diff.py"), "--diff",
+        [shutil.which("python3") or "python3", "-B", str(scripts / "rejected_forms_in_diff.py"), "--diff",
          str(make_diff("a slice")), "--settled", str(settled_path), "--context", "Fleet"],
         capture_output=True,
         text=True,
@@ -217,13 +217,13 @@ def test_shared_script_that_will_not_load_is_not_read_as_hits(
 def test_unexpected_error_is_not_read_as_hits(
     monkeypatch: pytest.MonkeyPatch, settled_path: Path, make_diff: Callable[..., Path]
 ) -> None:
-    import rejected_terms_in_diff
+    import rejected_forms_in_diff
 
     def broken(*_: object) -> None:
         raise RuntimeError("boom")
 
-    monkeypatch.setattr(rejected_terms_in_diff, "run", broken)
+    monkeypatch.setattr(rejected_forms_in_diff, "run", broken)
 
-    code = rejected_terms_in_diff.main(["--diff", str(make_diff("x")), "--settled", str(settled_path), "--context", "Fleet"])
+    code = rejected_forms_in_diff.main(["--diff", str(make_diff("x")), "--settled", str(settled_path), "--context", "Fleet"])
 
     assert code == EXIT_BAD_INPUT

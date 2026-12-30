@@ -57,7 +57,7 @@ For Vocabulary, first write the rulings **from the base branch**, so a pull requ
 
 ```bash
 git show <base>:GLOSSARY-SETTLED.md > .goldfish/pr-<number>/round-<n>/settled.md
-python3 -B "${CLAUDE_PLUGIN_ROOT}/scripts/rejected_terms_in_diff.py" \
+python3 -B "${CLAUDE_PLUGIN_ROOT}/scripts/rejected_forms_in_diff.py" \
   --settled .goldfish/pr-<number>/round-<n>/settled.md \
   --diff .goldfish/pr-<number>/round-<n>/diff.patch --context "<context>" \
   > .goldfish/pr-<number>/round-<n>/terms.md
@@ -83,7 +83,7 @@ Check each finding in the code first. Drop one that is factually wrong, and say 
 | Group | Test |
 | --- | --- |
 | **Already decided** | The finding argues against a past decision: a ledger entry, ADR, closed ticket or glossary ruling that already decided this exact point the other way. Cite it. If you can't cite it, it isn't decided. |
-| **Your call** | Fixing it would change the plan or a past decision, two goldfish disagree, the Architecture goldfish marked it `design`, or the Vocabulary goldfish marked it `new term`. |
+| **Your call** | Fixing it would change the plan or a past decision, two goldfish disagree, the Architecture goldfish marked it `design`, or the Vocabulary goldfish marked it `new term` or `false cognate`. |
 | **Fix now** | It passes the admission rule. |
 | **Later** | It is real, but fails the admission rule. Say which part it fails. |
 
@@ -101,7 +101,9 @@ Search for past decisions by the names in the finding: `LEDGER.md` files, `docs/
 
 **A `new term` finding goes to the user, then to Eric.** Don't rule on it, and don't call `board-eric` yourself. Put it in **Your call** with the concept and where it appears, and offer two ways on: settle it now with the `domain-modeling` skill, which takes the wording to Eric and writes nothing without the user's yes, or leave it for later. With no new terms, Eric isn't needed.
 
-**A `rejected` or `wrong word` finding enforces the ruling it quotes,** so it is never Already decided: it goes to Fix now or Later. Nor is it excused by custom: older code that still uses the word doesn't excuse it in an added line. Renaming old lines the diff doesn't touch is **Later**.
+**A `false cognate` finding goes to the user too.** It is a settled term used for something else. If the word was misused, fixing it is Fix now or Later. If the change has a second concept, it needs its own name: offer the same two ways on as for a `new term`.
+
+**A `rejected-form` or `synonym` finding enforces the ruling it quotes,** so it is never Already decided: it goes to Fix now or Later. Nor is it excused by custom: older code that still uses the word doesn't excuse it in an added line. Renaming old lines the diff doesn't touch is **Later**.
 
 Show the user one table before you change anything: the finding, which goldfish raised it, its group and the reason. Above it, say which goldfish ran, which weren't needed, and which are `not run`.
 
