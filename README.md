@@ -248,7 +248,7 @@ the session that knows the project. It:
   keep the approved services and layers, beyond what plumb's import checks
   see?), Vocabulary (does it use the settled terms, with no rejected ones?) and
   Zoom out (is it too complicated, or does it already exist?);
-- sorts every finding as Settled, Fix now, Later or Your call, using the
+- sorts every finding as Already decided, Fix now, Later or Your call, using the
   repo's ledgers and ADRs and an admission rule;
 - fixes what qualifies and repeats with new goldfish on the changes, until a
   round is clean or after three rounds. `--report-only` stops after one sort.
