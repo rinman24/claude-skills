@@ -920,3 +920,16 @@ design-to-board (`docs/design-to-board/LESSONS-LEARNED.md`) still apply.
   `sleep` under a 5000 ms Bash timeout answered "does the tool stop it?" (no:
   it moves it to the background) in seconds, and chose Juval's branch for
   Rich. Report what was checked, on which OS, and what wasn't (Linux).
+
+## 2026-12-30 · T2-pub-3 (T2-D61 built)
+
+- **A lock file name shared across runs splits the lock from its contents.**
+  One reused `.plumb-publish.lock` let two runs hold it (unlink while
+  another had it open) and let `stop` read a dead run's PID. The fix is
+  structural: one file per run, named with its PID, locked before its name
+  exists, never reused (T2-D62). When a review finds two races on one shared
+  thing, look for the shared thing before you patch each race.
+- **A soundness argument must hold on every path that reaches the code.**
+  "`stop` only runs 600 s after `date`" was true after a Bash timeout but not
+  after an early "no exit seen". Check each trigger of a step (here: a
+  timeout, no exit seen, a refusal) against the claim, not only the main one.
