@@ -846,3 +846,18 @@ design-to-board (`docs/design-to-board/LESSONS-LEARNED.md`) still apply.
   tests used `--root .`, so review 6 was the first to see that `backup:` names
   are relative to the plumb root. Give each path-taking argument one test at a
   value other than its default.
+
+## 2026-12-30 · T2-pub-3 (review 6, fix 1)
+
+- **A rule restated at a call site becomes a second, different rule.** Fix 1's
+  first commit wrote "a put back applies only to …" in the commit paragraph;
+  the Put back definition and step 5 already said it, and now all three
+  disagreed. State a rule once, in its definition, and refer to it elsewhere.
+- **Three patch rounds on one paragraph is a structure signal.** Each fix to
+  the commit-failure branch added an exception, and each review found three or
+  four more at the same seam. Set a stop rule before the next patch (Juval:
+  one more finding at the seam means split the step), and keep to it.
+- **Check the test command runs before you trust a red.** A shell variable
+  holding the pytest command does not word-split in zsh, so the first "red"
+  check ran nothing. Write the command out, or check that the output shows a
+  test count.
