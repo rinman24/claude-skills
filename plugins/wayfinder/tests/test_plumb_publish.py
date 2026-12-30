@@ -936,3 +936,9 @@ def test_the_skill_states_the_clean_up_rule() -> None:
             "session ends if it holds an edit they want to keep.")
     assert clean.endswith(rule) and clean.count("When you name a backup's path") == 1
     assert "Each backup is in the OS temp directory" not in skill
+    # review 6 #1: a commit that fails after a clean exit 0 (a pre-commit hook) still keeps and names every backup
+    assert "On a clean exit 0, whether or not the commit succeeds, keep every backup and name each path" in clean
+    assert "After the commit on a clean exit 0" not in skill
+    commit = skill[skill.index("   On a clean exit 0, commit the layout"):].split("\n\n", 1)[0]
+    assert "If the commit fails (a pre-commit hook, for example), don't put back" in commit
+    assert "keep every backup and name each path (Clean up)" in commit
