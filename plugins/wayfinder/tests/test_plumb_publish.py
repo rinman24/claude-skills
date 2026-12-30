@@ -942,3 +942,11 @@ def test_the_skill_states_the_clean_up_rule() -> None:
     commit = skill[skill.index("   On a clean exit 0, commit the layout"):].split("\n\n", 1)[0]
     assert "If the commit fails (a pre-commit hook, for example), don't put back" in commit
     assert "keep every backup and name each path (Clean up)" in commit
+    # the review of 35aaf03, Juval (2026-12-30): Put back owns its whole trigger list; a failed commit isn't one
+    assert "a put back applies only to a `config` exit" not in skill
+    put = skill[skill.index("   **Put back**:"):].split("\n\n", 1)[0]
+    assert "Do it when `write-entries` exits non-zero, and on anything from `config` but a clean exit 0" in put
+    assert "a failed commit doesn't" in put
+    for words in ("only the commit is missing", "not to run Publish again",
+                  "a hook that changes either config makes it fail"):
+        assert words in commit
