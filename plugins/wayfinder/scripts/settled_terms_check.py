@@ -34,6 +34,21 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
+# The shared surface: goldfish's rejected_forms_in_diff.py imports these through a symlink, and
+# tests/test_shared_surface.py pins them. Change one only together with goldfish, and raise both plugins' versions.
+__all__ = [
+    "EXIT_BAD_INPUT",
+    "EXIT_FAIL",
+    "EXIT_PASS",
+    "BadInput",
+    "Row",
+    "Text",
+    "find_hits",
+    "normalize",
+    "read_rows",
+    "words",
+]
+
 EXIT_PASS = 0
 EXIT_FAIL = 1
 EXIT_BAD_INPUT = 2

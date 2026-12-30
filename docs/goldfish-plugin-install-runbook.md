@@ -70,9 +70,8 @@ claude --plugin-dir /path/to/claude-skills/plugins/goldfish
 ## Changing it
 
 Raise `version` in `plugin.json` in the same pull request, or installed copies
-don't update. Installing copies wayfinder's `settled_terms_check.py` into this
-plugin, so a change to that script needs a new goldfish version too. Run the
-tests with
-`uvx pytest -p no:cacheprovider plugins/goldfish/tests`. After changing a reviewer, run it on one change with planted
+don't update. `settled_terms_check.py` is wayfinder's: the wayfinder runbook's
+"Changing the shared script" says what a change to it needs. Run the tests with
+`uvx pytest` at the repo root, which runs every plugin's. After changing a reviewer, run it on one change with planted
 defects and one clean change. A reviewer that finds something in the clean one
 is as wrong as one that misses a defect.

@@ -186,3 +186,18 @@ Steps 4, 6, 7 and 8's verdict need a second turn.
 - `git status` shows only files under `.scratch/wayfinder/`, `docs/design/`,
   and any glossary files `domain-modeling` wrote; prototype files are only on
   a `prototype/<name>` branch, if kept.
+
+---
+
+## Changing the shared script
+
+`scripts/settled_terms_check.py` is shared: goldfish imports it through a
+symlink (`plugins/goldfish/scripts/settled_terms_check.py`), and installing
+goldfish copies it. The names goldfish uses are its `__all__`, and
+`tests/test_shared_surface.py` pins them. When you change the script:
+
+- Run every plugin's tests, not only wayfinder's: `uvx pytest` at the repo
+  root.
+- Raise `version` in both `plugins/wayfinder/.claude-plugin/plugin.json` and
+  `plugins/goldfish/.claude-plugin/plugin.json`, or installed copies of goldfish
+  keep the old script. No test catches a missed version bump.
