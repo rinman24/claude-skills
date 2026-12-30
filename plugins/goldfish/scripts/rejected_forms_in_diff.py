@@ -181,7 +181,8 @@ def report(rows_read: dict[str, int], line_count: int, places: list[Place]) -> l
 
 def run(diff_path: Path, settled_path: Path, contexts: list[str]) -> tuple[list[str], int]:
     try:
-        diff = diff_path.read_text(encoding="utf-8", errors="replace")
+        # Bytes, not read_text: its universal newlines would split a line at a lone `\r` and throw off the hunk counts.
+        diff = diff_path.read_bytes().decode("utf-8", "replace")
         settled = settled_path.read_text(encoding="utf-8")
         rows = {context: read_rows(settled, context) for context in contexts}
     except (OSError, BadInput) as error:

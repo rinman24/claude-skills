@@ -206,6 +206,23 @@ def test_quoted_path_is_decoded() -> None:
     assert [line.path for line in added_lines(diff)] == ["café.py"]
 
 
+def test_lone_carriage_return_does_not_hide_the_next_added_line(settled_path: Path, tmp_path: Path) -> None:
+    diff = tmp_path / "diff.patch"
+    diff.write_bytes(b"diff --git a/x b/x\n--- a/x\n+++ b/x\n@@ -0,0 +1,2 @@\n+a\rb\n+vertical_slice = 1\n")
+
+    lines, code = run(diff, settled_path, ["Fleet"])
+
+    assert code == EXIT_FAIL
+    assert "  x:2: vertical_slice = 1" in lines
+    assert lines[-1].endswith(" in 2 added lines")
+
+
+def test_lone_carriage_return_in_a_removed_line_keeps_the_count() -> None:
+    diff = "diff --git a/x b/x\n--- a/x\n+++ b/x\n@@ -1 +1 @@\n-a\rb\n+slice\n"
+
+    assert [(line.number, line.written) for line in added_lines(diff)] == [(1, "slice")]
+
+
 def test_unknown_context_is_bad_input(settled_path: Path, make_diff: Callable[..., Path]) -> None:
     lines, code = run(make_diff("x"), settled_path, ["Fleat"])
 
