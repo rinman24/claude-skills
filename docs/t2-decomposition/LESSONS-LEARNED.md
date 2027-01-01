@@ -933,3 +933,16 @@ design-to-board (`docs/design-to-board/LESSONS-LEARNED.md`) still apply.
   "`stop` only runs 600 s after `date`" was true after a Bash timeout but not
   after an early "no exit seen". Check each trigger of a step (here: a
   timeout, no exit seen, a refusal) against the claim, not only the main one.
+
+## 2027-01-01 · T2-pub-3 (T2-D62 built)
+
+- **Order refusals by what the caller does with them.** The SKILL maps an
+  exit to an action (exit 1: put back; exit 4: touch nothing), so a refusal
+  that is checked before the lock gives the wrong action while another run
+  holds the root. Any check that can refuse goes after the one that decides
+  "could someone else be writing?" (T2-D63). When a review adds a refusal,
+  ask which exit the caller reads and when it is raised.
+- **A probe is also an actor.** A shared-lock probe that "never makes two
+  probes look like holders" still blocks a creator's own exclusive lock on a
+  file it has not locked yet. When you test a protocol's readers, test each
+  reader against the writer's window too.
