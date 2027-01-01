@@ -829,3 +829,19 @@ design-to-board (`docs/design-to-board/LESSONS-LEARNED.md`) still apply.
   more review rounds at Rich's request (in scope as asked), then offered the
   `v0.4.0` probe and the release note, which belong to no session. Offer the next
   unit as a handoff, not as more work in this one.
+
+## T2-plumb-v050 (2026-12-30)
+
+- **A layout entry alone writes no rules.** `plumb config` writes a service's contracts only when
+  a cleared document declares it. The first unbuilt-service probe edited only the layout and
+  passed on both versions: a wrong probe, not a result. Edit the document's Services, Contracts
+  and Touches too.
+- **Probe each import direction, not only "imported or not".** The README's upgrade line said a
+  plain module was silent at `v0.4.0` "when nothing imported it". It was also silent when a layer
+  above imported it; from below or a sibling it was already red. Four rows, not two.
+- **Name the mechanism before you write it in a note.** `src/enum.py` passes now because Python
+  loads `enum` before lint-imports adds its cwd, not because lint-imports never loads it. The
+  contrast case (`typing_extensions.py`, still shadowed) shows which is true.
+- **One harness, both versions, same fixture copy per check.** A script that runs each version's
+  Action command line on a fresh `mktemp -d` copy made 25 probes cheap and comparable. Restore
+  permissions (`chmod -R u+rwx`) after a `chmod 000` probe.
