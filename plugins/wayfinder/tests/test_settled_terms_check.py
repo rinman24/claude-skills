@@ -382,6 +382,15 @@ def test_terms_that_read_the_same_only_in_a_split_name_collide(make_settled: Cal
     assert 'collision: "GitHub" and "Git hub" both read "git hub"' in lines
 
 
+def test_spelling_only_ruling_collides_even_in_prose(make_settled: Callable[..., Path]) -> None:
+    path = make_settled(("Wi-Fi", "WiFi", "Net", "settled"))
+
+    lines, code = run("Net", path, ["connect over Wi-Fi"])
+
+    assert code == EXIT_FAIL
+    assert 'collision: "Wi-Fi" and "WiFi (rejected)" both read "wi fi"' in lines
+
+
 def test_distinction_row_terms_do_not_collide(make_settled: Callable[..., Path]) -> None:
     path = make_settled(("Site, Campus", "", "Generation", "settled"), ("Site", "Location", "Generation", "settled"))
 
