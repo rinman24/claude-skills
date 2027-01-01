@@ -73,7 +73,7 @@ When code or the user's wording uses a form a ruling rejected, report it as drif
 When the user settles a term, write it right then. Don't batch.
 
 1. **Term or spec?** The entry defines what the term IS, in one or two sentences, with no implementation detail. The same test applies to the one-line ruling. If it describes behaviour, storage or an algorithm, it belongs in a spec or an ADR; cut it.
-2. **Lookup.** If the form is already `settled-term`, `rejected-form` or `distinct-from` in this context, there is nothing to settle; a change needs the user to reopen it first.
+2. **Lookup.** Run `Lookup` on every form of the proposal. If one is already `settled-term`, `rejected-form` or `distinct-from` in this context, there is nothing to settle; a change needs the user to reopen it first. If the proposal breaks § Rules in [SETTLED-FORMAT.md](./SETTLED-FORMAT.md), drop or refuse as its Settle section says, and tell the user in one line, e.g. "`WiFi` is a spelling of `Wi-Fi`, not a different word; the Term already fixes the spelling."
 3. **Eric** reviews it (above).
 4. **Write both files.** Add or update the entry in `GLOSSARY.md` and `Settle(term, rejected, context, ruling, ref)` a row in `GLOSSARY-SETTLED.md`. `ref` is what the caller passed in (wayfinder passes its ticket ref); otherwise `session:<today's date>`.
 5. **Announce it** at the top of your next round or reply, so the user reviews every write:
