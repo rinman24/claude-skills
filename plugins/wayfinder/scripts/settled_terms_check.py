@@ -11,9 +11,7 @@ Prose texts are read as they are, with no mask.
 
 A text and the forms and Terms it is compared with are always read the same way: prose with `normalize`, a name split
 into words with `words`, which reads the forms and Terms split as written, unsplit and with one capital to a word
-(`GitHub` is `git hub` and `github`, so it is found in `GitHubSyncEngine` and `GithubSyncEngine`). Collisions
-are compared in the readings of the run: prose only with no `--engine`, and the split readings too when there is one,
-so a spelling ruling (`Wi-Fi`, rejected `WiFi`) passes in prose and collides only where names can't tell it apart.
+(`GitHub` is `git hub` and `github`, so it is found in `GitHubSyncEngine` and `GithubSyncEngine`).
 
 Rows are read as domain-modeling's Lookup reads them: only `settled` and `reopened` rows. A hit on a `settled` row's
 Rejected form fails; a hit on a `reopened` row's is reported as `reopened` and passes (the question is open). Choosing
@@ -208,11 +206,10 @@ def find_hits(rows: list[Row], texts: list[Text], read: Callable[[str], str] = n
     return hits
 
 
-def find_collisions(rows: list[Row], read: Callable[[str], str] = normalize) -> list[Collision]:
-    """Two different Terms that read the same, or a Term that reads as a Rejected form (its own row's or another's),
-    in any reading `read` gives them (`_readings`). With `words`, which also gives the prose reading, `GitHub` and
-    `Git hub` collide: both read `git hub` in a name split into words, so a hit there can't tell the Term from the
-    Rejected form. In prose they read `github` and `git hub`, so a prose-only run doesn't count it."""
+def find_collisions(rows: list[Row]) -> list[Collision]:
+    """Two different Terms that read the same, or a Term that reads as a Rejected form (its own row's or another's).
+    Every reading counts (`_readings` with `words`, which includes the prose one): `GitHub` and `Git hub` both read
+    `git hub` in a name split into words, so a hit there could never tell the Term from the Rejected form."""
     terms: dict[str, str] = {}
     collisions = []
     pairs: set[tuple[str, str]] = set()
@@ -224,13 +221,13 @@ def find_collisions(rows: list[Row], read: Callable[[str], str] = normalize) -> 
 
     for row in rows:
         for term in row.terms:
-            for reading in sorted(_readings(term, read)):
+            for reading in sorted(_readings(term, words)):
                 seen = terms.setdefault(reading, term)
                 if seen.casefold() != term.casefold():
                     collide(seen, term, reading)
     for row in rows:
         for form in row.rejected:
-            for reading in sorted(_readings(form, read)):
+            for reading in sorted(_readings(form, words)):
                 if reading in terms:
                     collide(terms[reading], f"{form} (rejected)", reading)
     return collisions
@@ -269,7 +266,7 @@ def run(
     named = [text for text in read_engines.values() if text is not None]
     bad_names = [name for name, text in read_engines.items() if text is None]
     hits = find_hits(rows, [prose(text) for text in texts]) + find_hits(rows, named, read=words)
-    return report(context, rows, hits, find_collisions(rows, words if named else normalize), bad_names)
+    return report(context, rows, hits, find_collisions(rows), bad_names)
 
 
 def main(argv: list[str] | None = None) -> int:

@@ -376,27 +376,10 @@ def test_rejected_form_that_reads_as_its_term_in_a_split_name_collides(make_sett
 def test_terms_that_read_the_same_only_in_a_split_name_collide(make_settled: Callable[..., Path]) -> None:
     path = make_settled(("GitHub", "", "Svc", "settled"), ("Git hub", "", "Svc", "settled"))
 
-    lines, code = run("Svc", path, [], engines=("PricingEngine",))
+    lines, code = run("Svc", path, [])
 
     assert code == EXIT_FAIL
     assert 'collision: "GitHub" and "Git hub" both read "git hub"' in lines
-
-
-def test_spelling_ruling_passes_in_prose(make_settled: Callable[..., Path]) -> None:
-    path = make_settled(("Wi-Fi", "WiFi", "Net", "settled"))
-
-    lines, code = run("Net", path, ["connect over Wi-Fi"])
-
-    assert code == EXIT_PASS, lines
-
-
-def test_spelling_ruling_collides_when_engine_names_are_read(make_settled: Callable[..., Path]) -> None:
-    path = make_settled(("Wi-Fi", "WiFi", "Net", "settled"))
-
-    lines, code = run("Net", path, ["connect over Wi-Fi"], engines=("PricingEngine",))
-
-    assert code == EXIT_FAIL
-    assert 'collision: "Wi-Fi" and "WiFi (rejected)" both read "wi fi"' in lines
 
 
 def test_distinction_row_terms_do_not_collide(make_settled: Callable[..., Path]) -> None:
