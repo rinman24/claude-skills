@@ -1,6 +1,6 @@
 # Settled terms
 
-Rulings domain-modeling must not reopen on its own initiative. Match Term or Rejected within the same Context, case-insensitive. Reopen only on explicit user instruction; a reopened row is superseded when the term is settled again. Never delete.
+Rulings domain-modeling must not reopen on its own initiative. Match Term or Rejected within the same Context, under the readings in SETTLED-FORMAT.md. Reopen only on explicit user instruction; a reopened row is superseded when the term is settled again. Never delete.
 
 | Term | Rejected | Context | Ruling | Status | Settled | Ref |
 |---|---|---|---|---|---|---|
