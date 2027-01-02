@@ -192,12 +192,14 @@ own). It:
   frontier, write the map and its first tickets), **Resolve** (one ticket per
   session, by its kind: grilling with `grilling` + `domain-modeling`, research
   by a read-only subagent, prototype through `prototype` with the user giving
-  the verdict, or an errand as a checklist), **Revise** (only on your instruction), and
-  **Publish** (checks, then writes `docs/design/<map>.md`);
+  the verdict, or an errand as a checklist), **Revise** (only on your instruction),
+  **Draft** (optional: writes the design document beside the map, so it can be
+  reviewed before its rows are frozen), and **Publish** (checks, then writes
+  `docs/design/<map>.md`);
 - keeps the map small: every decision ticket unblocks a named increment, more
   than about 6 increments means a split per subsystem, and no increment
   changes more than 2 services;
-- writes only the map and the design document itself (`domain-modeling` and
+- writes only the map, its design draft and the design document itself (`domain-modeling` and
   `prototype` write their own files). It never builds and never
   touches squadra's board; `design-to-board` transcribes a
   cleared design document.
@@ -212,7 +214,7 @@ Adapted from `wayfinder` in
 MIT, Copyright (c) 2026 Matt Pocock; the upstream license is in
 [plugins/wayfinder/LICENSE](plugins/wayfinder/LICENSE). Changes from upstream:
 a local committed map instead of an issue tracker, no Notes override (it never
-builds), a design document of increments as the output, Revise and Publish
+builds), a design document of increments as the output, Revise, Draft and Publish
 operations, over-charting rules, errands in place of tasks, the user always
 picks a prototype variant, and strictly one ticket in progress per map.
 
@@ -237,32 +239,48 @@ to block pushes to `main`. Install with
 
 ### goldfish
 
-Reviews a pull request with small reviewers that each start fresh and answer
-one question. Type `/goldfish-pr <PR>` (Claude won't load it on its own), in
-the session that knows the project. It:
+Reviews a pull request, or a plan before anyone builds from it, with small
+reviewers that each start fresh and answer one question. Type
+`/goldfish-pr <PR>` or `/goldfish-plan <map, issue or file>` (Claude won't load
+either on its own), in the session that knows the project.
+
+`/goldfish-pr`:
 
 - finds the plan behind the pull request: from the branch to the board item, to
   the item's `Origin`, to the design document on the base branch;
-- starts up to five **goldfish**: Bugs (the built-in `/code-review high`), Plan
+- starts up to seven **goldfish**: Bugs (the built-in `/code-review high`), Plan
   match (does it deliver the plan, and nothing extra?), Architecture (does it
   keep the approved services and layers, beyond what plumb's import checks
-  see?), Vocabulary (does it use the settled terms, with no rejected forms?) and
-  Zoom out (is it too complicated, or does it already exist?);
+  see?), Vocabulary (does it use the settled terms, with no rejected forms?),
+  Zoom out (is it too complicated, or does it already exist?) and, when the
+  change touches documents, Codebase details and Comprehension;
 - sorts every finding as Already decided, Fix now, Later or Your call, using the
   repo's ledgers and ADRs and an admission rule;
 - fixes what qualifies and repeats with new goldfish on the changes, until a
   round is clean or after three rounds. `--report-only` stops after one sort.
 
-It never merges, and a goldfish that couldn't run is reported as `not run`,
-never as clean. `board-juval` is an optional consult when the design itself is
-in doubt, and a new term goes to Eric through domain-modeling. Install with
+`/goldfish-plan` reads a Wayfinder design draft, a GitHub issue or a file, and:
+
+- starts Codebase details (is what it says about the code true?), Comprehension
+  (can a newcomer understand it?), Implementation readiness (which design
+  decisions does it leave open?), Zoom out and Vocabulary;
+- takes a plan that creates or changes a service to `board-juval`, the full
+  architecture advisor;
+- corrects only what needs no new decision. An open question goes to you, and in
+  a map it becomes a ticket; it never publishes or touches a board.
+
+Neither merges or publishes, and a goldfish that couldn't run is reported as `not run`,
+never as clean. On a pull request `board-juval` is an optional consult, when the
+design itself is in doubt. In both, a new term goes to Eric through domain-modeling. Install with
 `claude plugin install goldfish@claude-skills --scope user`. See
 [docs/goldfish-plugin-install-runbook.md](docs/goldfish-plugin-install-runbook.md).
 
-The method, and the Zoom out reviewer, are adapted from
+The method, and the Zoom out, Codebase details, Comprehension and
+Implementation readiness reviewers, are adapted from
 [google/elephant-goldfish-model](https://github.com/google/elephant-goldfish-model)
 (commit `b60338c`), Apache License 2.0; the license is in
 [plugins/goldfish/LICENSE](plugins/goldfish/LICENSE). Changes from upstream: it
-reviews code changes instead of design documents, adds the Plan match,
+reviews code changes as well as plans, asks only for design decisions and not
+for step-by-step instructions, adds the Plan match,
 Architecture and Vocabulary reviewers, sorts findings against past decisions, and stops after
 one clean round or three rounds in all.
