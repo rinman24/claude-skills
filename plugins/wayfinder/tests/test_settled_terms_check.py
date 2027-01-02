@@ -3,6 +3,8 @@ import subprocess
 from collections.abc import Callable
 from pathlib import Path
 
+import pytest
+
 from settled_terms_check import EXIT_BAD_INPUT, EXIT_FAIL, EXIT_PASS, run
 
 # default_settled_path, make_settled
@@ -125,6 +127,38 @@ def test_plural_of_rejected_form_hits(make_settled: Callable[..., Path]) -> None
     assert 'rejected-form(→ Call edge): "Dependency" in "check dependencies"' in lines
 
 
+def test_plural_of_rejected_form_ending_in_vowel_y_hits(make_settled: Callable[..., Path]) -> None:
+    path = make_settled(("Token", "Key", "Wayfinder", "settled"), ("Proxy", "Gateway", "Wayfinder", "settled"))
+
+    lines, code = run("Wayfinder", path, ["rotate api keys", "route through gateways"])
+
+    assert code == EXIT_FAIL
+    assert 'rejected-form(→ Token): "Key" in "rotate api keys"' in lines
+    assert 'rejected-form(→ Proxy): "Gateway" in "route through gateways"' in lines
+
+
+def test_plural_of_settled_term_ending_in_vowel_y_covers_its_form(make_settled: Callable[..., Path]) -> None:
+    path = make_settled(("Survey day", "", "Svc", "settled"), ("Session", "Day", "Svc", "settled"))
+
+    _, passing = run("Svc", path, ["schedule two survey days"])
+    lines, failing = run("Svc", path, ["schedule two days"])
+
+    assert passing == EXIT_PASS
+    assert failing == EXIT_FAIL
+    assert 'rejected-form(→ Session): "Day" in "schedule two days"' in lines
+
+
+def test_plural_of_rejected_form_ending_in_vowel_y_hits_in_an_engine_name(make_settled: Callable[..., Path]) -> None:
+    path = make_settled(("Token", "Key", "Svc", "settled"), ("Survey day", "", "Svc", "settled"))
+
+    lines, failing = run("Svc", path, [], engines=("ApiKeysEngine",))
+    _, passing = run("Svc", path, [], engines=("SurveyDaysEngine",))
+
+    assert failing == EXIT_FAIL
+    assert 'rejected-form(→ Token): "Key" in "ApiKeysEngine"' in lines
+    assert passing == EXIT_PASS
+
+
 def test_rejected_form_inside_a_longer_settled_term_is_that_term(make_settled: Callable[..., Path]) -> None:
     path = make_settled(
         ("Pulse milestone", "Gate, Milestone", "Wayfinder", "settled"),
@@ -204,6 +238,100 @@ def test_engine_in_prose_is_not_masked(make_settled: Callable[..., Path]) -> Non
     assert 'rejected-form(→ Genset): "Engine" in "trip the engine on low oil pressure"' in lines
 
 
+
+@pytest.mark.parametrize(
+    ("term", "form", "name"),
+    [
+        ("Forge", "GitHub", "GitHubSyncEngine"),
+        ("Forge", "GitHub", "GithubSyncEngine"),
+        ("Network", "IPv4", "Ipv4GatewayEngine"),
+    ],
+)
+def test_form_with_a_capital_inside_is_found_in_an_engine_name(
+    make_settled: Callable[..., Path], term: str, form: str, name: str
+) -> None:
+    path = make_settled((term, form, "Svc", "settled"))
+
+    lines, code = run("Svc", path, [], engines=(name,))
+
+    assert code == EXIT_FAIL
+    assert f'rejected-form(→ {term}): "{form}" in "{name}"' in lines
+
+
+@pytest.mark.parametrize("name", ["ApiV2Engine", "ApiV2GatewayEngine"])
+def test_short_form_with_a_digit_is_found_after_a_case_break(make_settled: Callable[..., Path], name: str) -> None:
+    path = make_settled(("Next", "V2", "Svc", "settled"))
+
+    lines, code = run("Svc", path, [], engines=(name,))
+
+    assert code == EXIT_FAIL
+    assert f'rejected-form(→ Next): "V2" in "{name}"' in lines
+
+
+@pytest.mark.parametrize(("form", "name"), [("Db", "UserDb2Engine"), ("Id", "UserId2Engine")])
+def test_short_form_followed_by_a_digit_is_found(make_settled: Callable[..., Path], form: str, name: str) -> None:
+    path = make_settled(("Key", form, "Svc", "settled"))
+
+    lines, code = run("Svc", path, [], engines=(name,))
+
+    assert code == EXIT_FAIL
+    assert f'rejected-form(→ Key): "{form}" in "{name}"' in lines
+
+
+@pytest.mark.parametrize(
+    ("term", "form", "name"),
+    [("HTTP2", "HTTP1", "Http11ProxyEngine"), ("V3", "V2", "ApiV22Engine"), ("Db2", "Db", "UserDb2Engine")],
+)
+def test_digits_are_read_whole(make_settled: Callable[..., Path], term: str, form: str, name: str) -> None:
+    path = make_settled((term, form, "Svc", "settled"))
+
+    _, code = run("Svc", path, [], engines=(name,))
+
+    assert code == EXIT_PASS
+
+
+def test_term_ending_in_a_digit_does_not_cover_a_longer_number(make_settled: Callable[..., Path]) -> None:
+    path = make_settled(("API V2", "Api", "Svc", "settled"))
+
+    lines, code = run("Svc", path, [], engines=("ApiV22Engine",))
+
+    assert code == EXIT_FAIL
+    assert 'rejected-form(→ API V2): "Api" in "ApiV22Engine"' in lines
+
+
+@pytest.mark.parametrize(
+    ("term", "form", "name", "expected"),
+    [("ID card", "Id", "Id2CardEngine", EXIT_PASS), ("User", "DB user", "Db2UserEngine", EXIT_FAIL)],
+)
+def test_digit_between_the_words_of_a_form(
+    make_settled: Callable[..., Path], term: str, form: str, name: str, expected: int
+) -> None:
+    path = make_settled((term, form, "Svc", "settled"))
+
+    _, code = run("Svc", path, [], engines=(name,))
+
+    assert code == expected
+
+
+def test_form_that_reads_as_nothing_matches_nothing(make_settled: Callable[..., Path]) -> None:
+    path = make_settled(("Contract module", "-", "Svc", "settled"))
+
+    _, code = run("Svc", path, ["a contract module"], engines=("ContractModuleEngine",))
+
+    assert code == EXIT_PASS
+
+
+@pytest.mark.parametrize("name", ["GitHubPagesEngine", "GithubPagesEngine"])
+def test_term_with_a_capital_inside_still_covers_its_form_in_an_engine_name(
+    make_settled: Callable[..., Path], name: str
+) -> None:
+    path = make_settled(("GitHub Pages", "Pages", "Svc", "settled"))
+
+    _, code = run("Svc", path, [], engines=(name,))
+
+    assert code == EXIT_PASS
+
+
 # Collisions.
 
 
@@ -234,6 +362,33 @@ def test_term_that_reads_as_another_rows_rejected_form_collides(make_settled: Ca
 
     assert code == EXIT_FAIL
     assert 'collision: "Edge rule" and "Edge-rule (rejected)" both read "edge rule"' in lines
+
+
+def test_rejected_form_that_reads_as_its_term_in_a_split_name_collides(make_settled: Callable[..., Path]) -> None:
+    path = make_settled(("GitHub", "Git hub", "Svc", "settled"))
+
+    lines, code = run("Svc", path, [], engines=("GitHubSyncEngine",))
+
+    assert code == EXIT_FAIL
+    assert 'collision: "GitHub" and "Git hub (rejected)" both read "git hub"' in lines
+
+
+def test_terms_that_read_the_same_only_in_a_split_name_collide(make_settled: Callable[..., Path]) -> None:
+    path = make_settled(("GitHub", "", "Svc", "settled"), ("Git hub", "", "Svc", "settled"))
+
+    lines, code = run("Svc", path, [])
+
+    assert code == EXIT_FAIL
+    assert 'collision: "GitHub" and "Git hub" both read "git hub"' in lines
+
+
+def test_spelling_only_ruling_collides_even_in_prose(make_settled: Callable[..., Path]) -> None:
+    path = make_settled(("Wi-Fi", "WiFi", "Net", "settled"))
+
+    lines, code = run("Net", path, ["connect over Wi-Fi"])
+
+    assert code == EXIT_FAIL
+    assert 'collision: "Wi-Fi" and "WiFi (rejected)" both read "wi fi"' in lines
 
 
 def test_distinction_row_terms_do_not_collide(make_settled: Callable[..., Path]) -> None:

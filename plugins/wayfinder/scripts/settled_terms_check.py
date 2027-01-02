@@ -9,6 +9,10 @@ one `Engine`, read as spaced lowercase words (`ApiGatewayEngine` is `api gateway
 `engine` suffix is the layer's word, not the domain's, and doesn't count; a name that doesn't follow the rule fails.
 Prose texts are read as they are, with no mask.
 
+A text and the forms and Terms it is compared with are always read the same way: prose with `normalize`, a name split
+into words with `words`, which reads the forms and Terms split as written, unsplit and with one capital to a word
+(`GitHub` is `git hub` and `github`, so it is found in `GitHubSyncEngine` and `GithubSyncEngine`).
+
 Rows are read as domain-modeling's Lookup reads them: only `settled` and `reopened` rows. A hit on a `settled` row's
 Rejected form fails; a hit on a `reopened` row's is reported as `reopened` and passes (the question is open). Choosing
 the context stays with the model.
@@ -26,8 +30,24 @@ from __future__ import annotations
 import argparse
 import re
 import sys
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
+
+# The shared surface: goldfish's rejected_forms_in_diff.py imports these through a symlink, and
+# tests/test_shared_surface.py pins them. Change one only together with goldfish, and raise both plugins' versions.
+__all__ = [
+    "EXIT_BAD_INPUT",
+    "EXIT_FAIL",
+    "EXIT_PASS",
+    "BadInput",
+    "Row",
+    "Text",
+    "find_hits",
+    "normalize",
+    "read_rows",
+    "words",
+]
 
 EXIT_PASS = 0
 EXIT_FAIL = 1
@@ -35,7 +55,9 @@ EXIT_BAD_INPUT = 2
 
 HEADER = ("Term", "Rejected", "Context", "Ruling", "Status", "Settled", "Ref")
 ENGINE_NAME = re.compile(r"(?:[A-Z][a-z0-9]+)+Engine")
-ENGINE_WORD = re.compile(r"[A-Z][a-z0-9]+")
+# The middle branch splits an all-caps run before its last capital when a word follows (`HTTPServer`), but not before a
+# plural `s` (`userIDs`, `getURLsFor`), which would split the acronym itself.
+WORD_BREAK = re.compile(r"(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])(?![A-Z]s(?![a-z]))|(?<=[A-Za-z])(?=\d)")
 READ_STATUSES = ("settled", "reopened")
 STATUSES = (*READ_STATUSES, "superseded", "withdrawn")
 
@@ -80,6 +102,12 @@ def normalize(text: str) -> str:
     return " ".join(text.replace("-", " ").casefold().split())
 
 
+def words(text: str) -> str:
+    """`normalize`, after splitting code names into words at case breaks and before digits (`verticalSliceId`,
+    `HTTPVerticalSlice2`, `GitHub`, `userIDs`; `ApiV2` is `api v 2`). Forms are read the same way, so `V2` is `v 2`."""
+    return normalize(WORD_BREAK.sub(" ", text))
+
+
 def _cells(line: str) -> list[str]:
     return [cell.strip() for cell in line.strip().strip("|").split("|")]
 
@@ -122,8 +150,14 @@ def read_rows(settled_text: str, context: str) -> list[Row]:
 
 def _spans(text: str, form: str) -> list[tuple[int, int]]:
     """Where `form` occurs in `text` as whole words, its last word singular or plural (`wave`/`waves`,
-    `dependency`/`dependencies`). Both are already normalized."""
-    stem = rf"{re.escape(form[:-1])}(?:y|ies)" if form.endswith("y") else rf"{re.escape(form)}(?:e?s)?"
+    `dependency`/`dependencies`, `key`/`keys`), with a number allowed between its words (`id 2 card` is `id card`). Both are already
+    normalized."""
+    if not form.split():
+        return []
+    head, last = form.split()[:-1], form.split()[-1]
+    consonant_y = re.search(r"[^aeiou]y$", last) is not None
+    stem = rf"{re.escape(last[:-1])}(?:y|ies)" if consonant_y else rf"{re.escape(last)}(?:e?s)?"
+    stem = "".join(rf"{re.escape(word)} (?:\d+ )?" for word in head) + stem
     return [match.span() for match in re.finditer(rf"(?<![a-z0-9]){stem}(?![a-z0-9])", text)]
 
 
@@ -140,40 +174,62 @@ def engine(name: str) -> Text | None:
     """An Engine name read as spaced lowercase words, its `engine` suffix masked; None if it breaks the rule."""
     if ENGINE_NAME.fullmatch(name) is None:
         return None
-    read = " ".join(word.casefold() for word in ENGINE_WORD.findall(name))
+    read = words(name)
     return Text(written=name, read=read, mask=(len(read) - len("engine"), len(read)))
 
 
-def find_hits(rows: list[Row], texts: list[Text]) -> list[Hit]:
+def _readings(form: str, read: Callable[[str], str]) -> set[str]:
+    """How `form` may appear in a text read with `read`. Prose (`normalize`) has one reading. A name split into words
+    may write a form's inner capital or drop it (`GitHub`, `Github`; `IPv4`, `Ipv4`), so a form split into words is
+    read as written, unsplit, and with each word given one capital."""
+    if read is normalize:
+        return {normalize(form)}
+    one_capital = " ".join(word.capitalize() for word in form.replace("-", " ").split())
+    return {read(form), normalize(form), read(one_capital)}
+
+
+def find_hits(rows: list[Row], texts: list[Text], read: Callable[[str], str] = normalize) -> list[Hit]:
     """Each Rejected form that occurs in a text outside a longer settled Term and outside the text's mask, with the
-    row's Term and status."""
-    terms = {normalize(term) for row in rows for term in row.terms}
+    row's Term and status. `read` is how the texts were read; the forms and Terms are read the same way, in each of
+    their readings (`_readings`)."""
+    terms = {reading for row in rows for term in row.terms for reading in _readings(term, read)}
     hits = []
     for text in texts:
         covers = [span for term in terms for span in _spans(text.read, term)]
         for row in rows:
             for form in row.rejected:
-                spans = [span for span in _spans(text.read, normalize(form)) if span != text.mask]
+                spans = [
+                    span for reading in _readings(form, read) for span in _spans(text.read, reading) if span != text.mask
+                ]
                 if any(not _covered(span, covers) for span in spans):
                     hits.append(Hit(form=form, term=", ".join(row.terms), text=text.written, status=row.status))
     return hits
 
 
 def find_collisions(rows: list[Row]) -> list[Collision]:
-    """Two different Terms that read the same, or a Term that reads as a Rejected form (its own row's or another's)."""
+    """Two different Terms that read the same, or a Term that reads as a Rejected form (its own row's or another's).
+    Every reading counts (`_readings` with `words`, which includes the prose one): `GitHub` and `Git hub` both read
+    `git hub` in a name split into words, so a hit there could never tell the Term from the Rejected form."""
     terms: dict[str, str] = {}
     collisions = []
+    pairs: set[tuple[str, str]] = set()
+
+    def collide(first: str, second: str, reading: str) -> None:
+        if (first, second) not in pairs:
+            pairs.add((first, second))
+            collisions.append(Collision(first=first, second=second, reading=reading))
+
     for row in rows:
         for term in row.terms:
-            reading = normalize(term)
-            seen = terms.setdefault(reading, term)
-            if seen.casefold() != term.casefold():
-                collisions.append(Collision(first=seen, second=term, reading=reading))
+            for reading in sorted(_readings(term, words)):
+                seen = terms.setdefault(reading, term)
+                if seen.casefold() != term.casefold():
+                    collide(seen, term, reading)
     for row in rows:
         for form in row.rejected:
-            reading = normalize(form)
-            if reading in terms:
-                collisions.append(Collision(first=terms[reading], second=f"{form} (rejected)", reading=reading))
+            for reading in sorted(_readings(form, words)):
+                if reading in terms:
+                    collide(terms[reading], f"{form} (rejected)", reading)
     return collisions
 
 
@@ -207,9 +263,10 @@ def run(
     except (OSError, BadInput) as error:
         return [f"Check 4 can't read {settled_path}: {error}"], EXIT_BAD_INPUT
     read_engines = {name: engine(name) for name in engines}
-    checked = [prose(text) for text in texts] + [text for text in read_engines.values() if text is not None]
+    named = [text for text in read_engines.values() if text is not None]
     bad_names = [name for name, text in read_engines.items() if text is None]
-    return report(context, rows, find_hits(rows, checked), find_collisions(rows), bad_names)
+    hits = find_hits(rows, [prose(text) for text in texts]) + find_hits(rows, named, read=words)
+    return report(context, rows, hits, find_collisions(rows), bad_names)
 
 
 def main(argv: list[str] | None = None) -> int:

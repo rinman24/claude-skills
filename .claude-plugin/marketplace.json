@@ -64,7 +64,7 @@
     {
       "name": "goldfish",
       "source": "./plugins/goldfish",
-      "description": "Review a pull request with small, single-job reviewers that start fresh: bugs, plan match, architecture and simplicity. The session that knows the project sorts their findings against past decisions, fixes what qualifies, and repeats up to three rounds. Never merges.",
+      "description": "Review a pull request with small, single-job reviewers that start fresh: bugs, plan match, architecture, vocabulary and simplicity. The session that knows the project sorts their findings against past decisions, fixes what qualifies, and repeats up to three rounds. Never merges.",
       "category": "workflow"
     }
   ]
