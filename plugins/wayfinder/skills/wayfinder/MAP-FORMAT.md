@@ -6,7 +6,8 @@ A map is committed markdown under `.scratch/wayfinder/<map>/`, where `<map>` is 
 .scratch/wayfinder/<map>/
 ├── map.md                 # the aggregate root: the low-resolution view
 ├── 01-<ticket-slug>.md    # one file per ticket, inside the map's boundary
-└── 02-<ticket-slug>.md
+├── 02-<ticket-slug>.md
+└── design-draft.md        # only between Draft and Publish: the design document, for review
 ```
 
 Ticket numbers are assigned in creation order and never reused. A ticket's ref, used everywhere outside the map (the design document's Decisions, `Ref` in `GLOSSARY-SETTLED.md`), is `scratch:wayfinder/<map>/<file>`, the path under `.scratch/`.

@@ -35,10 +35,13 @@ single session. It is user-invoked only: type `/wayfinder`. It:
    ticket `revised`, opens a replacement, flags dependents, has
    `domain-modeling` reopen terms settled from that ticket, and sets a
    published design document to `revising`.
-4. **Publish**: runs the design document's checks and writes
+4. **Draft**: optional. Writes `.scratch/wayfinder/<map>/design-draft.md`, the design
+   document as Publish would write it, so it can be reviewed (by you or with
+   `/goldfish-plan`) before its rows are frozen.
+5. **Publish**: runs the design document's checks and writes
    `docs/design/<map>.md` with `status: cleared`.
 
-It writes only the map and the design document itself; glossary files are
+It writes only the map, its design draft and the design document itself; glossary files are
 written by `domain-modeling` and throwaway prototype files by `prototype`, each
 under its own rules. It never builds and never touches
 squadra's board or any issue tracker. There are no hooks. Adapted from
@@ -54,7 +57,7 @@ claude-skills/
     ├── LICENSE                                      # upstream MIT notice
     ├── GLOSSARY.md                                  # the Wayfinder context's language
     └── skills/wayfinder/
-        ├── SKILL.md                                 # Chart: Begin / Resolve / Revise / Publish
+        ├── SKILL.md                                 # Chart: Begin / Resolve / Revise / Draft / Publish
         ├── MAP-FORMAT.md                            # map.md and ticket files
         └── DESIGN-FORMAT.md                         # design document contract and checks
 ```

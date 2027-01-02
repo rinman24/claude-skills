@@ -67,7 +67,7 @@ changed: []
 
 - `format`: always `wayfinder-design/2`. Version 1 had no `Calls`, Contracts or `Pulse`. Publish writes a revision of a version-1 document as version 2 and adds `v2-from: <revision>` to its front matter. Rows first published before that revision keep a blank `Pulse`, and the pulse checks skip them, both as rows checked and as `Depends on` targets.
 - `map`: the map's directory name.
-- `status`: `cleared` (the translator may read it) or `revising` (it may not).
+- `status`: `cleared` (the translator may read it) or `revising` (it may not). A design draft, the unpublished copy beside the map (`.scratch/wayfinder/<map>/design-draft.md`), says `draft`, which nothing under `docs/design/` ever does.
 - `revision`: starts at 1; each Publish after the first adds 1.
 - `changed`: the sections whose content changed in this revision (`[Decisions, Increments]`); empty on revision 1.
 
