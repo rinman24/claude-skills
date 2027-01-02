@@ -1,6 +1,6 @@
 {
   "name": "goldfish",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Review a pull request with small, single-job reviewers that start fresh: bugs, plan match, architecture, vocabulary and simplicity. The session that knows the project sorts their findings against past decisions, fixes what qualifies, and repeats up to three rounds. Never merges.",
   "author": {
     "name": "rinman24"

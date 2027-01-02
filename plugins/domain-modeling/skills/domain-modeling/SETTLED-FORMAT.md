@@ -48,7 +48,7 @@ Two forms are the same form when any reading of one equals any reading of the ot
 
 Sameness is checked pair by pair and does not chain: `WiFi` is the same form as `Wi-Fi` and as `wifi`, but those two are not the same form as each other. The readings are mechanical, so they miss a spelling with no capital or hyphen to split on; Eric's review of every Settle is where those are caught.
 
-Apply these readings by hand; the forms are short. `settled_terms_check.py` (wayfinder) implements them, and its tests check every row of the table above. This section is the definition: where the two disagree, the script is wrong.
+Apply these readings by hand; the forms are short. `settled_terms_check.py` (wayfinder) implements them, and its tests check every row of the table above. This section is the definition: where the two disagree, the script is wrong. A wayfinder test reads the table above by its three columns (the two forms, `yes` or `no`, the matching reading): keep them.
 
 ## Rules
 

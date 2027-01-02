@@ -189,6 +189,29 @@ Steps 4, 6, 7 and 8's verdict need a second turn.
 
 ---
 
+## Upgrading to 0.9.0: check 4 is stricter
+
+What changed: check 4 now fails when the same Term appears on two live (`settled` or
+`reopened`) rows of one Context, whatever its case. Before 0.9.0 the script let a Term
+through if both rows spelled it the same apart from case (`Site` and `site`), and
+DESIGN-FORMAT said only "two different Terms" fail.
+
+Why: domain-modeling's `SETTLED-FORMAT.md` § Rules (domain-modeling 0.2.0) says no two
+live Terms in a Context are the same form, on one row or on two, under its § Readings.
+
+How to recover: the `collision:` line names both rows by their line in
+`GLOSSARY-SETTLED.md`. Rows are never edited, so Reopen or Withdraw one of them with
+domain-modeling, then Settle forward if the ruling still stands. One Term can't yet carry
+both a distinction ruling (`Site, Campus`) and a naming ruling (`Site`, rejecting
+`Location`); keep the second in the term's `GLOSSARY.md` entry until the format adds row
+kinds.
+
+Before 0.9.0 was released, the new check passed on every record known to run check 4:
+this repo's, `rinman24/squadra`'s and `quiet-development/squadra-sandbox`'s. Records on
+billet berths were not checked from here: run the new script on each before updating.
+
+---
+
 ## Changing the shared script
 
 `scripts/settled_terms_check.py` is shared: goldfish imports it through a
