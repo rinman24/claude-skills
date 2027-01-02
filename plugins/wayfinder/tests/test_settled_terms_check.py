@@ -352,7 +352,7 @@ def test_two_terms_that_read_the_same_collide(make_settled: Callable[..., Path])
     lines, code = run("Svc", path, [])
 
     assert code == EXIT_FAIL
-    assert 'collision: "Import rule" and "Import-rule" both read "import rule"' in lines
+    assert 'collision: "Import rule" (line 7) and "Import-rule" (line 8) both read "import rule"' in lines
 
 
 def test_term_that_reads_as_another_rows_rejected_form_collides(make_settled: Callable[..., Path]) -> None:
@@ -361,7 +361,7 @@ def test_term_that_reads_as_another_rows_rejected_form_collides(make_settled: Ca
     lines, code = run("Svc", path, [])
 
     assert code == EXIT_FAIL
-    assert 'collision: "Edge rule" and "Edge-rule (rejected)" both read "edge rule"' in lines
+    assert 'collision: "Edge rule" (line 7) and "Edge-rule (rejected)" (line 8) both read "edge rule"' in lines
 
 
 def test_rejected_form_that_reads_as_its_term_in_a_split_name_collides(make_settled: Callable[..., Path]) -> None:
@@ -370,7 +370,7 @@ def test_rejected_form_that_reads_as_its_term_in_a_split_name_collides(make_sett
     lines, code = run("Svc", path, [], engines=("GitHubSyncEngine",))
 
     assert code == EXIT_FAIL
-    assert 'collision: "GitHub" and "Git hub (rejected)" both read "git hub"' in lines
+    assert 'collision: "GitHub" (line 7) and "Git hub (rejected)" (line 7) both read "git hub"' in lines
 
 
 def test_terms_that_read_the_same_only_in_a_split_name_collide(make_settled: Callable[..., Path]) -> None:
@@ -379,7 +379,7 @@ def test_terms_that_read_the_same_only_in_a_split_name_collide(make_settled: Cal
     lines, code = run("Svc", path, [])
 
     assert code == EXIT_FAIL
-    assert 'collision: "GitHub" and "Git hub" both read "git hub"' in lines
+    assert 'collision: "GitHub" (line 7) and "Git hub" (line 8) both read "git hub"' in lines
 
 
 def test_spelling_only_ruling_collides_even_in_prose(make_settled: Callable[..., Path]) -> None:
@@ -388,13 +388,53 @@ def test_spelling_only_ruling_collides_even_in_prose(make_settled: Callable[...,
     lines, code = run("Net", path, ["connect over Wi-Fi"])
 
     assert code == EXIT_FAIL
-    assert 'collision: "Wi-Fi" and "WiFi (rejected)" both read "wi fi"' in lines
+    assert 'collision: "Wi-Fi" (line 7) and "WiFi (rejected)" (line 7) both read "wi fi"' in lines
 
 
 def test_distinction_row_terms_do_not_collide(make_settled: Callable[..., Path]) -> None:
-    path = make_settled(("Site, Campus", "", "Generation", "settled"), ("Site", "Location", "Generation", "settled"))
+    path = make_settled(("Site, Campus", "", "Generation", "settled"))
 
     _, code = run("Generation", path, [])
+
+    assert code == EXIT_PASS
+
+
+def test_term_of_a_distinction_row_settled_again_on_another_row_collides(make_settled: Callable[..., Path]) -> None:
+    path = make_settled(("Site, Campus", "", "Generation", "settled"), ("Site", "Location", "Generation", "settled"))
+
+    lines, code = run("Generation", path, [])
+
+    assert code == EXIT_FAIL
+    assert 'collision: "Site" (line 7) and "Site" (line 8) both read "site"' in lines
+
+
+def test_same_term_on_two_live_rows_collides(make_settled: Callable[..., Path]) -> None:
+    path = make_settled(("Pulse", "Phase", "Wayfinder", "settled"), ("pulse", "Wave", "Wayfinder", "reopened"))
+
+    lines, code = run("Wayfinder", path, [])
+
+    assert code == EXIT_FAIL
+    assert 'collision: "Pulse" (line 7) and "pulse" (line 8) both read "pulse"' in lines
+
+
+def test_each_repeat_of_a_term_is_its_own_collision(make_settled: Callable[..., Path]) -> None:
+    path = make_settled(
+        ("Site", "", "Generation", "settled"), ("Site", "", "Generation", "settled"), ("Site", "", "Generation", "settled")
+    )
+
+    lines, code = run("Generation", path, [])
+
+    assert code == EXIT_FAIL
+    assert lines[-1] == "Check 4: fail (0 hits, 2 collisions, 0 bad Engine names)"
+
+
+def test_rejected_form_may_repeat_across_rows(make_settled: Callable[..., Path]) -> None:
+    path = make_settled(
+        ("Not checked", "Coverage", "Service decomposition", "settled"),
+        ("Unread file", "Coverage", "Service decomposition", "settled"),
+    )
+
+    _, code = run("Service decomposition", path, [])
 
     assert code == EXIT_PASS
 

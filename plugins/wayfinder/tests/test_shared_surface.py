@@ -45,7 +45,7 @@ def test_find_hits_takes_the_reading_of_its_texts() -> None:
 
 
 def test_fields_a_caller_reads_are_kept() -> None:
-    assert [field.name for field in fields(Row)] == ["terms", "rejected", "status"]
+    assert [field.name for field in fields(Row)] == ["terms", "rejected", "status", "line"]
     assert [field.name for field in fields(Text)] == ["written", "read", "mask"]
     assert {"form", "term", "status"} <= {field.name for field in fields(Hit)}
 

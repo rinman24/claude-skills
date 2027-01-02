@@ -71,6 +71,7 @@ class Row:
     terms: tuple[str, ...]
     rejected: tuple[str, ...]
     status: str
+    line: int = 0  # the row's line in GLOSSARY-SETTLED.md, counted from 1; 0 for a row not read from a file
 
 
 @dataclass(frozen=True)
@@ -86,6 +87,8 @@ class Collision:
     first: str
     second: str
     reading: str
+    first_line: int = 0
+    second_line: int = 0
 
 
 @dataclass(frozen=True)
@@ -125,7 +128,7 @@ def read_rows(settled_text: str, context: str) -> list[Row]:
         raise BadInput(f"no settled table with the header | {' | '.join(HEADER)} |")
     rows = []
     carried = False
-    for line in lines[start + 2 :]:
+    for number, line in enumerate(lines[start + 2 :], start=start + 3):
         if not line.lstrip().startswith("|"):
             break
         cells = _cells(line)
@@ -139,7 +142,7 @@ def read_rows(settled_text: str, context: str) -> list[Row]:
             continue
         carried = True
         if status in READ_STATUSES:
-            rows.append(Row(terms=_forms(term), rejected=_forms(rejected), status=status))
+            rows.append(Row(terms=_forms(term), rejected=_forms(rejected), status=status, line=number))
     if not carried:
         raise BadInput(
             f"no row carries the context {context!r}. Check its spelling against GLOSSARY-MAP.md. A listed context "
@@ -207,29 +210,36 @@ def find_hits(rows: list[Row], texts: list[Text], read: Callable[[str], str] = n
 
 
 def find_collisions(rows: list[Row]) -> list[Collision]:
-    """Two different Terms that read the same, or a Term that reads as a Rejected form (its own row's or another's).
-    Every reading counts (`_readings` with `words`, which includes the prose one): `GitHub` and `Git hub` both read
-    `git hub` in a name split into words, so a hit there could never tell the Term from the Rejected form."""
-    terms: dict[str, str] = {}
+    """Breaches of SETTLED-FORMAT.md § Rules: two Terms that are the same form, on one row or on two (the same Term
+    settled twice included), or a Term that is the same form as a Rejected form, its own row's or another's. A Rejected
+    form may repeat across rows. Every Term on every live row counts on its own, however it is spelled. "The same form"
+    is SETTLED-FORMAT.md's § Readings, which is the definition; `_readings` with `words` implements it, and
+    `test_settled_readings_table.py` checks the section's table against this function."""
+    Cell = tuple[str, int, int]  # ("term" or "rejected", row number, number of the form within its cell)
+    terms: dict[str, tuple[Cell, str, int]] = {}
     collisions = []
-    pairs: set[tuple[str, str]] = set()
+    pairs: set[tuple[Cell, Cell]] = set()
 
-    def collide(first: str, second: str, reading: str) -> None:
-        if (first, second) not in pairs:
-            pairs.add((first, second))
-            collisions.append(Collision(first=first, second=second, reading=reading))
+    def collide(first: tuple[Cell, str, int], second: tuple[Cell, str, int], reading: str) -> None:
+        if (first[0], second[0]) not in pairs:
+            pairs.add((first[0], second[0]))
+            collisions.append(
+                Collision(first=first[1], second=second[1], reading=reading, first_line=first[2], second_line=second[2])
+            )
 
-    for row in rows:
-        for term in row.terms:
+    for row_number, row in enumerate(rows):
+        for term_number, term in enumerate(row.terms):
+            at: Cell = ("term", row_number, term_number)
             for reading in sorted(_readings(term, words)):
-                seen = terms.setdefault(reading, term)
-                if seen.casefold() != term.casefold():
-                    collide(seen, term, reading)
-    for row in rows:
-        for form in row.rejected:
+                seen = terms.setdefault(reading, (at, term, row.line))
+                if seen[0] != at:
+                    collide(seen, (at, term, row.line), reading)
+    for row_number, row in enumerate(rows):
+        for form_number, form in enumerate(row.rejected):
+            at = ("rejected", row_number, form_number)
             for reading in sorted(_readings(form, words)):
                 if reading in terms:
-                    collide(terms[reading], f"{form} (rejected)", reading)
+                    collide(terms[reading], (at, f"{form} (rejected)", row.line), reading)
     return collisions
 
 
@@ -244,7 +254,10 @@ def report(
         label = f"rejected-form(→ {hit.term})" if hit.status == "settled" else f"reopened({hit.term})"
         lines.append(f'{label}: "{hit.form}" in "{hit.text}"')
     for collision in collisions:
-        lines.append(f'collision: "{collision.first}" and "{collision.second}" both read "{collision.reading}"')
+        lines.append(
+            f'collision: "{collision.first}" (line {collision.first_line}) and "{collision.second}" '
+            f'(line {collision.second_line}) both read "{collision.reading}"'
+        )
     for name in bad_names:
         lines.append(f'engine-name: "{name}" breaks the Engine-name rule (CapWords words, the last one Engine)')
     failed = bool(failing or collisions or bad_names)
