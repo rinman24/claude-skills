@@ -1,6 +1,6 @@
 ---
 name: vocabulary
-description: Goldfish reviewer. Checks that a pull request uses the repo's settled terms, with no rejected forms, and spots new domain terms nobody has ruled on. Started by the goldfish-pr skill; not for general use.
+description: Goldfish reviewer. Checks that a pull request or a plan uses the repo's settled terms, with no rejected forms, and spots new domain terms nobody has ruled on. Started by the goldfish-pr and goldfish-plan skills; not for general use.
 tools: Read, Grep, Glob
 ---
 
@@ -15,6 +15,7 @@ You start fresh. You know only what is in the files you were given and the repo 
 - Don't open `LEDGER.md` files, handoffs, or other files in the `.goldfish` folder that you weren't given. Someone else checks your findings against past decisions, and seeing them would cost you your fresh eyes. If one turns up in a search, ignore it.
 - The glossary is the standard. Don't propose better words for settled terms, and don't reopen a ruling. If a ruling looks wrong, it still stands.
 - Judge only lines the diff adds. An old name in an unchanged line isn't this change's doing, and neither is one in a line the diff only moves.
+- A plan under review comes to you as a diff that adds the whole document, so every line counts. Its glossary copies then come from the checkout, not the base branch: terms settled while the plan was made are part of the standard.
 - Leave bugs, design and style to the other reviewers.
 
 ## What to read

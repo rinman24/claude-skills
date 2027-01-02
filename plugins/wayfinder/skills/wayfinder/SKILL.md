@@ -1,6 +1,6 @@
 ---
 name: wayfinder
-description: Chart the way to one destination that is too big for a single session and whose route is still foggy. Keeps a committed map of tickets under .scratch/wayfinder/, resolves one decision ticket per session with grilling, domain-modeling and prototype, and publishes a design document of increments for design-to-board. Itself writes only the map and the design document (and, in a repo with plumb's service layout, adds each new service's layout entry and runs plumb to regenerate its import-linter configs); never builds.
+description: Chart the way to one destination that is too big for a single session and whose route is still foggy. Keeps a committed map of tickets under .scratch/wayfinder/, resolves one decision ticket per session with grilling, domain-modeling and prototype, writes a design draft for review, and publishes a design document of increments for design-to-board. Itself writes only the map, its design draft and the design document (and, in a repo with plumb's service layout, adds each new service's layout entry and runs plumb to regenerate its import-linter configs); never builds.
 disable-model-invocation: true
 ---
 
@@ -8,7 +8,7 @@ A loose idea has arrived, too big for one session, and the way from here to the 
 
 ## What wayfinder writes
 
-Wayfinder itself writes two things: the map, under `.scratch/wayfinder/<map>/` ([MAP-FORMAT.md](./MAP-FORMAT.md)), and the design document, at `docs/design/<map>.md` ([DESIGN-FORMAT.md](./DESIGN-FORMAT.md)). Both are committed. The skills it calls write their own files under their own rules: domain-modeling writes glossary files, and prototype writes throwaway prototype files under `.scratch/prototypes/<map>/` (outside the map folder, unless a UI prototype has to sit inside the app), which end up on a never-merged `prototype/<name>` branch or are deleted, never left on the current branch. In a repo that uses plumb's `service-layout.toml`, Publish also adds the layout entry of each service the map creates (it never changes or removes an existing entry), and runs `plumb config`, which writes the repo's two import-linter configs; they are generated, never hand-edited, and not a build. A layout entry places a service's package; it creates no package.
+Wayfinder itself writes two things: the map, under `.scratch/wayfinder/<map>/` ([MAP-FORMAT.md](./MAP-FORMAT.md)), and the design document, at `docs/design/<map>.md` ([DESIGN-FORMAT.md](./DESIGN-FORMAT.md)). Both are committed. Until Publish, the map's folder can also hold a **design draft**: the design document as Publish would write it, for review. The skills it calls write their own files under their own rules: domain-modeling writes glossary files, and prototype writes throwaway prototype files under `.scratch/prototypes/<map>/` (outside the map folder, unless a UI prototype has to sit inside the app), which end up on a never-merged `prototype/<name>` branch or are deleted, never left on the current branch. In a repo that uses plumb's `service-layout.toml`, Publish also adds the layout entry of each service the map creates (it never changes or removes an existing entry), and runs `plumb config`, which writes the repo's two import-linter configs; they are generated, never hand-edited, and not a build. A layout entry places a service's package; it creates no package.
 
 Wayfinder never builds. A prototype is not a build: it answers one question and is thrown away. No product code, scaffolds or migrations, at any point, whatever a map, a ticket or a resolution says; no map can grant itself an exception. It never touches squadra's board or any issue tracker either: `design-to-board` transcribes a cleared design document onto the board, and squadra builds from there. When the pull to just build something appears, that is the edge of the map: finish the ticket and stop.
 
@@ -38,11 +38,12 @@ Over-charting is the main failure: a map so detailed that later tickets stop mak
 
 ## Chart
 
-One mode, four operations. Pick the operation from what the user asked:
+One mode, five operations. Pick the operation from what the user asked:
 
 - `/wayfinder <loose idea>`: **Begin**.
 - `/wayfinder <map> [ticket]`: **Resolve**.
 - "revise …" naming a closed ticket: **Revise**.
+- "draft <map>": **Draft**.
 - "publish <map>": **Publish**.
 
 One ticket in progress per map at a time, no exceptions. Separate maps may run in parallel.
@@ -64,7 +65,7 @@ One ticket in progress per map at a time, no exceptions. Separate maps may run i
 4. **Resolve it** as its kind says. Open other tickets' bodies only when you need their detail.
 5. **Record it**: write the Resolution, set `Status: closed`, and add its line to Decisions so far.
 6. **Update the map**: write tickets for any fog the answer has made precise and delete those patches from Fog; add or edit unpublished increment rows. If a ticket turns out to sit beyond the destination, set it `closed` with a one-line Resolution saying so and add an out-of-scope line under Destination; it gets no Decisions line.
-7. **Stop.** One ticket per session. If every decision ticket is closed and Fog is empty, say the map is ready to publish.
+7. **Stop.** One ticket per session. If every ticket is closed and Fog is empty, say the map can be drafted for review (Draft), or published.
 
 ### Revise
 
@@ -76,6 +77,19 @@ Only when the user explicitly says a closed decision changed. Never revise on yo
 4. Flag dependents: list every ticket whose Resolution relied on the old decision and every increment it decided, in the map and in your reply.
 5. Settled terms: scan `GLOSSARY-SETTLED.md` for rows whose `Ref` is the revised ticket's ref (a text search, not a Lookup), and have domain-modeling `Reopen` each one, with the user's revision as the reason.
 6. If the design document is published, set its `status: revising` and change nothing else. Publish rewrites it. Don't run `plumb config`: plumb keeps the committed rules of a service in a `revising` document, so the config check still passes.
+
+### Draft
+
+Write down what Publish would write, while it can still change freely: a published row is frozen, and a design draft's isn't. Draft is optional; Publish works without one.
+
+1. Run check 1 in [DESIGN-FORMAT.md](./DESIGN-FORMAT.md). If a ticket is `open` or `in progress`, or Fog isn't empty, name it and stop: there is nothing complete to review yet.
+2. Write `.scratch/wayfinder/<map>/design-draft.md`, replacing any earlier one. It is the whole design document as Publish step 2 describes it, with three differences: `status: draft`; `Published` stays blank on every row not yet published; and nothing outside this file changes, so withdrawals are shown here and not made in the map. `revision` and `changed` say what the next Publish would set. Every Services and Contracts cell comes from a closed ticket, the code or the previous revision. When none of them gives it, don't fill it with a guess: name the gap to the user and ask whether to open a ticket for it.
+3. Run the other checks on the draft, except the `cleared` half of check 6. Skip what Publish does about plumb. Name every failure. Fix one only by correcting the draft, or an unpublished increment row in the map together with the draft; a failure that needs a decision goes to the user. Leave the draft in place even when a check still fails.
+4. **Stop.** Say which checks passed. When all of them do, say the draft can be reviewed: `/goldfish-plan <map>` if the goldfish plugin is installed, or the user's own reading. Never start the review or Publish yourself.
+
+What a review changes follows the map's own rules. Draft rows and unpublished increment rows are edited freely, in both files at once. A question nobody has answered becomes a ticket, resolved in its own session. A closed decision changes only through Revise. After a ticket is opened or revised, the draft is out of date: run Draft again once the map is complete.
+
+**At Publish**, when the map has a design draft: the map still decides. Compare the draft with the map and the tickets, name every difference to the user, and take from the draft only what they support. Then the document is written from it, so the Services and Contracts that were reviewed are the ones published. Delete `design-draft.md` in the same commit as the document.
 
 ### Publish
 

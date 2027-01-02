@@ -40,7 +40,7 @@
     {
       "name": "wayfinder",
       "source": "./plugins/wayfinder",
-      "description": "Chart the way to one destination too big for a single session: a committed map of tickets resolved one per session with grilling and domain-modeling, published as a design document of increments. Writes only the map and the design document (and, in a repo with plumb's service layout, adds each new service's layout entry and runs plumb to regenerate its import-linter configs); never builds.",
+      "description": "Chart the way to one destination too big for a single session: a committed map of tickets resolved one per session with grilling and domain-modeling, drafted for review and published as a design document of increments. Writes only the map, its design draft and the design document (and, in a repo with plumb's service layout, adds each new service's layout entry and runs plumb to regenerate its import-linter configs); never builds.",
       "category": "productivity"
     },
     {
@@ -64,7 +64,7 @@
     {
       "name": "goldfish",
       "source": "./plugins/goldfish",
-      "description": "Review a pull request with small, single-job reviewers that start fresh: bugs, plan match, architecture, vocabulary and simplicity. The session that knows the project sorts their findings against past decisions, fixes what qualifies, and repeats up to three rounds. Never merges.",
+      "description": "Review a pull request or a plan with small, single-job reviewers that start fresh. Pull requests: bugs, plan match, architecture, vocabulary, simplicity and changed documents. Plans: facts about the code, clarity, open design decisions, vocabulary and simplicity. The session that knows the project sorts their findings against past decisions, fixes what qualifies, and repeats up to three rounds. Never merges or publishes.",
       "category": "workflow"
     }
   ]

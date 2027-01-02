@@ -1,6 +1,6 @@
 ---
 name: goldfish-pr
-description: Review a pull request with small, single-job reviewers that start fresh (bugs, plan match, architecture, vocabulary, simplicity), sort their findings against the project's past decisions, fix what qualifies, and repeat for up to three rounds. Never merges.
+description: Review a pull request with small, single-job reviewers that start fresh (bugs, plan match, architecture, vocabulary, simplicity, changed documents), sort their findings against the project's past decisions, fix what qualifies, and repeat for up to three rounds. Never merges.
 argument-hint: "<PR number or URL> [--plan <file or issue>] [--report-only]"
 disable-model-invocation: true
 ---
@@ -52,6 +52,10 @@ If a link is missing:
 | Architecture | The diff touches a service in `service-layout.toml` or the plan's Services table | Agent `goldfish:architecture` |
 | Vocabulary | The base branch has a `GLOSSARY-SETTLED.md` at its root | Agent `goldfish:vocabulary` |
 | Zoom out | Always | Agent `goldfish:zoom-out` |
+| Codebase details | The diff changes a document that describes the code or how to use it | Agent `goldfish:codebase-details` |
+| Comprehension | The same | Agent `goldfish:comprehension` |
+
+**Which documents count:** a README, guide, runbook, ADR, design document, or a skill's or agent's instructions. Ledgers, handoffs, changelogs, Wayfinder's maps, glossary files and generated files don't. A fix to a few words, a link or a version number doesn't start these two either.
 
 For Vocabulary, first write the rulings **from the base branch**, so a pull request can't change the record it is judged by, then `terms.md` with the script. From the root of the checkout:
 
@@ -82,6 +86,7 @@ Give Bugs only the range: no plan, no hints and no pull request link, so the pla
 - Architecture: `diff.patch`, and `plan.md` if there is one
 - Vocabulary: `diff.patch`, `settled.md`, `terms.md` and the copies in `glossary/`
 - Zoom out: `diff.patch` and `pr.md`
+- Codebase details and Comprehension: `diff.patch` and the paths of the changed documents that count. Comprehension also gets the copies in `glossary/`, if there are any
 
 Add nothing else to their prompts: no summary, opinion, suspicion or list of settled matters. Start the agents together. Run Bugs before or after them if it can't run beside them.
 
